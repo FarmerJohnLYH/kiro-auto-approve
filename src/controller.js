@@ -1,6 +1,6 @@
 'use strict';
 
-const { savePolicy } = require('./files');
+const { savePolicy, writeWithRetry } = require('./files');
 const { planPolicy } = require('./policy');
 const { questionFiles } = require('./questions');
 
@@ -62,7 +62,7 @@ async function restore(db, config, log) {
     if (!savedFile) continue;
     try {
       const {before, after} = savedFile;
-      if (db.read(key) !== before) db.write(key, after, before);
+      if (db.read(key) !== before) await writeWithRetry(db, key, after, before);
       log('已恢复 ' + db.name(key));
     } catch (e) { problems.push(e.message); }
   }
@@ -80,7 +80,7 @@ async function restore(db, config, log) {
     } catch (e) { problems.push(e.message); }
   }
   if (problems.length) throw Error(problems.join('\n') + '\n保留恢复记录 ' + db.name('journal'));
-  db.write('journal', saved.raw, null);
+  await writeWithRetry(db, 'journal', saved.raw, null);
 }
 
 async function apply(db, config, preview, edit, log) {
@@ -89,7 +89,7 @@ async function apply(db, config, preview, edit, log) {
   for (const [key,row] of Object.entries(changes)) db.expect(key,row.before);
   const current = config.inspect();
   if (current.value !== old.value || current.global !== old.global) throw Error('审批设置已变动，请重新预览。');
-  db.write('journal',null,JSON.stringify({version:1,changes,setting}));
+  await writeWithRetry(db, 'journal',null,JSON.stringify({version:1,changes,setting}));
   log('还原备份 ' + db.name('journal'));
   try {
     if (setting) {
@@ -103,10 +103,11 @@ async function apply(db, config, preview, edit, log) {
       log(db.name('policy') + ' ' + result);
     }
     if (changes.hook) {
-      db.write('hook',null,changes.hook.after);
+      await writeWithRetry(db, 'hook',null,changes.hook.after);
       log('已添加 PermissionRequest → allow 到 ' + db.name('hook'));
     }
     for (const [key,row] of Object.entries(changes)) db.expect(key,row.after);
+    if (config.inspect().value !== 'Autopilot') throw Error('启用期间 Autopilot 设置已改变。');
   } catch (e) {
     log('启用未完成，尝试撤销本次改动。');
     try { await restore(db, config, log); }

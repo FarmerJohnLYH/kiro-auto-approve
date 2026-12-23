@@ -15,7 +15,8 @@ const platform = process.platform;
 const target = platform + '-' + process.arch;
 const win = platform === 'win32', mac = platform === 'darwin';
 if (!['vscode', 'kiro'].includes(host)) throw Error('Set KAA_HOST=vscode or kiro');
-const temp = fs.mkdtempSync(join(os.tmpdir(), 'kaa-'));
+// Keep macOS IPC socket paths under the Unix-domain length limit.
+const temp = fs.realpathSync(fs.mkdtempSync(join(mac ? '/tmp' : os.tmpdir(), 'kaa-')));
 const home = join(temp, 'home'), project = join(temp, 'project'), exts = join(temp, 'extensions');
 const profile = join(temp, 'profile'), result = join(temp, 'result.json');
 
@@ -110,10 +111,19 @@ function main() {
     const args = ['--user-data-dir=' + dataDir, '--extensions-dir=' + dir, '--extensionDevelopmentPath=' + projectRoot,
       '--extensionTestsPath=' + join(root,'test',tests), '--disable-gpu', '--disable-updates',
       '--disable-telemetry', '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust'];
+    if (mac) args.push('--use-mock-keychain','--disable-keytar');
     if (platform === 'linux') args.push('--no-sandbox','--disable-dev-shm-usage');
     const proc = spawnSync(exe, [...args, project], {
-      env:{...environment(userHome), KAA_RESULT:marker, KAA_REGISTRY:dir}, stdio:'inherit', timeout:180000, killSignal:'SIGKILL'
+      env:{...environment(userHome), KAA_RESULT:marker, KAA_REGISTRY:dir}, stdio:'inherit', timeout:mac ? 90000 : 180000, killSignal:'SIGKILL'
     });
+    if (proc.error || proc.status !== 0) {
+      const logs = join(dataDir,'logs');
+      if (fs.existsSync(logs)) for (const rel of fs.readdirSync(logs,{recursive:true})) {
+        if (!/(?:exthost|renderer|main)\.log$/.test(rel)) continue;
+        const lines = fs.readFileSync(join(logs,rel),'utf8').split('\n');
+        console.warn(rel, lines.filter(s=>/error|failed|test|kiro-auto-approve/i.test(s)).slice(-10).map(s=>s.slice(0,300)));
+      }
+    }
     if (proc.error) throw proc.error;
     if (proc.status !== 0) throw Error(tests + ' exited ' + proc.status);
     const output = JSON.parse(fs.readFileSync(marker,'utf8'));

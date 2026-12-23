@@ -359,3 +359,60 @@ test('Question file conflicts roll back partial creation and preserve external e
   assert.equal(db.read('question'), 'external');
   assert.equal(db.read('steering'), null);
 });
+
+test('Preflight rejects oversized UTF-8 output before journal, editor or replacement writes', t => {
+  const { db, config } = fixture(t);
+  const within = '#' + '文'.repeat(349524) + '\n';
+  assert.ok(Buffer.byteLength(within) <= 1024 * 1024);
+  db.write('policy', null, within);
+  assert.throws(() => plan(db, 'both', config), /过大/);
+  assert.throws(() => db.write('policy', within, within + allow), /过大/);
+  assert.equal(db.read('policy'), within);
+  assert.equal(db.read('journal'), null);
+  assert.equal(config.global, undefined);
+});
+
+test('Autonomy changed during editor save causes rollback instead of reporting success', async t => {
+  const { db, config, log, updates } = fixture(t, vs, 'Supervised');
+  db.write('policy', null, original);
+  const edit = async (file, before, after) => {
+    assert.equal(config.global, 'Autopilot');
+    assert.equal(before, original);
+    fs.writeFileSync(file, after);
+    config.global = 'Supervised';
+  };
+  await assert.rejects(apply(db, config, plan(db, 'both', config), edit, log), /Autopilot/);
+  assert.deepEqual(updates, ['Autopilot']);
+  assert.equal(config.global, 'Supervised');
+  assert.equal(db.read('policy'), original);
+  assert.equal(db.read('hook'), null);
+  assert.equal(db.read('journal'), null);
+});
+
+test('Temporary Windows lock during restore is retried, without overwriting an intervening edit', async t => {
+  const {db, config, log} = fixture(t);
+  db.write('policy',null,original);
+  const write = db.write;
+  let locks = 0;
+  db.write = (key,before,after) => {
+    if (key === 'policy' && after === original && locks++ === 0) {
+      throw Object.assign(Error('Sharing violation'),{code:'EPERM'});
+    }
+    return write(key,before,after);
+  };
+  await apply(db,config,plan(db,'both',config),null,log);
+  await restore(db,config,log);
+  assert.equal(locks,2);
+  assert.equal(db.read('policy'),original);
+  await apply(db,config,plan(db,'both',config),null,log);
+  db.write = (key,before,after) => {
+    if (key === 'policy' && locks++ === 2) {
+      write(key,before,'# changed');
+      throw Object.assign(Error('busy'),{code:'EBUSY'});
+    }
+    return write(key,before,after);
+  };
+  await assert.rejects(restore(db,config,log),/外部修改/);
+  assert.equal(db.read('policy'),'# changed');
+  assert.ok(journal(db));
+});

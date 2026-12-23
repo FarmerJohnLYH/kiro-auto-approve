@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const pkg = require('../package.json');
 
 exports.run = async () => {
+  console.log('Starting test/installed.cjs');
   const id = pkg.publisher + '.' + pkg.name;
   const extension = vscode.extensions.getExtension(id);
   assert.ok(extension, 'Installed VSIX was not found');

@@ -84,8 +84,22 @@ function store(root, dirty = () => false) {
   return { name, read, expect, write };
 }
 
+// Windows may briefly hold a sharing lock just after a document save. Each
+// retry checks the expected bytes and the editor's dirty state all over again.
+async function writeWithRetry(db, key, before, after) {
+  const delays = [35, 75, 150, 300, 600, 1000];
+  for (let attempt = 0; ; attempt++) {
+    try { return db.write(key, before, after); }
+    catch (error) {
+      if (!['EPERM','EBUSY','EACCES'].includes(error.code) || attempt >= delays.length) throw error;
+      await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
+
 // Only fall back when the editor has left the original bytes and buffer intact.
 async function savePolicy(db, before, after, edit) {
+  if (Buffer.byteLength(after) > 1024 * 1024) throw Error('修改后权限文件过大，未写入。');
   db.expect('policy', before);
   let reason = '首次创建';
   if (before !== null && edit) {
@@ -98,8 +112,8 @@ async function savePolicy(db, before, after, edit) {
     db.expect('policy', before);
     reason = '编辑器未保存，已自动回退';
   }
-  db.write('policy', before, after);
+  await writeWithRetry(db, 'policy', before, after);
   return reason + '，直接写入并回读通过';
 }
 
-module.exports = { resolveRoot, store, savePolicy };
+module.exports = { resolveRoot, store, savePolicy, writeWithRetry };

@@ -2,6 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { questionFiles } = require('../src/questions');
 
@@ -39,17 +42,27 @@ test('Steering applies to future requests and does not grant new permissions', (
   assert.equal(steering, questionFiles('darwin').steering);
 });
 
-test(`${process.platform}: actual shell returns only 自行决定 on stderr, exit 2, ignoring event data`, () => {
+test(`${process.platform}: actual shell returns only 自行决定 on stderr, exit 2, ignoring event data`, t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'kaa-events-'));
+  t.after(()=>fs.rmSync(dir,{force:true, recursive:true}));
   assert.deepEqual(questionFiles(), questionFiles(process.platform));
   const { command } = JSON.parse(questionFiles().question).hooks[0].action;
   for (const input of ['', JSON.stringify({
     tool_name: 'user_input',
     tool_input: { question: '$(echo surprise) & echo surprise | "hello" %USER_PROMPT%' }
   })]) {
-    const result = spawnSync(command, {
-      shell: true, encoding: 'utf8', input, timeout: 5000,
-      env: { ...process.env, USER_PROMPT: 'unexpected data', TOOL_INPUT: input }
-    });
+    // A constant command can exit before spawnSync writes to a pipe.
+    // Supply the exact same event on a pre-populated file descriptor.
+    const file = path.join(dir, 'event.json');
+    fs.writeFileSync(file, input);
+    const fd = fs.openSync(file, 'r');
+    let result;
+    try {
+      result = spawnSync(command, {
+        shell: true, encoding: 'utf8', stdio: [fd, 'pipe', 'pipe'], timeout: 5000,
+        env: { ...process.env, USER_PROMPT: 'unexpected data', TOOL_INPUT: input }
+      });
+    } finally { fs.closeSync(fd); }
     assert.ifError(result.error);
     assert.equal(result.status, 2);
     assert.equal(result.stdout, '');

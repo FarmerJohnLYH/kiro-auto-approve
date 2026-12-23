@@ -8,6 +8,7 @@ const yaml = require('yaml');
 const pkg = require('../package.json');
 
 exports.run = async () => {
+  console.log('Starting test/ide.cjs');
   const ext = vscode.extensions.getExtension(pkg.publisher + '.' + pkg.name);
   const api = await ext.activate();
   assert.ok(api, 'Test-only API missing');
