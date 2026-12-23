@@ -8,6 +8,7 @@ const { planPolicy } = require('./policy');
 const { autoStart, pause, manual } = require('./startup');
 const { approvalHook, plan, questions, journal } = require('./controller');
 const { createPreferences, selection, syncStable, createMonitor } = require('./models');
+const { companion, markWindow } = require('./webview');
 const { questionFiles } = require('./questions');
 
 const ws = vscode.workspace, ui = vscode.window;
@@ -116,9 +117,26 @@ function activate(context) {
     if (!ws.isTrusted) throw Error('请先在可信工作区启用。');
     if (!config.available()) throw Error('当前窗口未找到 ' + config.id + '。请在 Kiro 所在的扩展宿主安装和启用插件。');
   }
+  const web = companion({vscode,context,config,log,update:()=>{if (!closed) inspect();},
+    permissions:()=>{
+      const active = !closed && ws.isTrusted;
+      const enabled = active && db.read('paused') === null &&
+        config.inspect().value === 'Autopilot' && db.read('hook')===approvalHook() &&
+        journal(db)?.mode!=='policy';
+      const answer = active && ws.getConfiguration().get(setting,false) &&
+        Object.entries(questionFiles()).every(([key,value])=>db.read(key)===value);
+      return {approve:enabled,answer};
+    }
+  });
+  subscribe(web);
+  function startWebview() {
+    requireHost();
+    web.start();
+    void ui.showInformationMessage('已请求打开独立配置窗口。请在其中信任测试项目、登录 Kiro 并打开聊天。界面操作仅适用于可识别的卡片。主窗口可查看状态或停止适配。');
+  }
   function inspect() {
     const details = [vscode.env.appName + ' · ' + (vscode.env.remoteName || '本地') + ' · ' + process.platform,root];
-    details.push(modelSummary);
+    details.push(modelSummary,...web.summary());
     let policy = false, hook = false, answer = false, issue = false;
     if (!config.available()) details.push('未找到 ' + config.id);
     details.push(config.key + ' = ' + (config.inspect().value ?? '未知'));
@@ -157,6 +175,11 @@ function activate(context) {
     const mode = policy && hook ? '双通道' : policy ? '权限' : hook ? 'Hook' : '未配置';
     if ((policy || hook) && config.inspect().value !== 'Autopilot') issue = true;
     bar.text = (issue ? '$(warning) ' : '$(shield) ') + 'Kiro · ' + mode + (answer ? ' · 自决' : '');
+    if (process.env.KAA_VIEW_TOKEN) {
+      bar.accessibilityInformation=undefined;
+      try { if (config.available()) markWindow(vscode,bar); } catch { /* Remain unverified */ }
+      bar.text += ' · Webview';
+    }
     bar.tooltip = details.join('\n') + '\n显示配置状态，不能证明每个请求都已获批。点击管理。';
     if (config.available() || issue || policy || hook || answer) bar.show(); else bar.hide();
     return {details,mode,answer,issue};
@@ -217,6 +240,8 @@ function activate(context) {
   run('enable',enable);
   run('restore',rollback);
   run('status',report);
+  run('webview',startWebview);
+  run('stopWebview',()=>{web.stop();report();});
   run('menu',async()=>{
     const {mode,answer} = inspect();
     const item = await ui.showQuickPick([
@@ -228,6 +253,8 @@ function activate(context) {
         if (ws.getConfiguration().get(setting,false) === !answer) switchQuestions(!answer);
         else await ws.getConfiguration().update(setting,!answer,vscode.ConfigurationTarget.Global);
       }},
+      {label:'$(window) 在独立窗口启动 Webview 兜底',description:'独立 IDE 配置，需在新窗口登录',fn:startWebview},
+      {label:'$(debug-stop) 停止 Webview 兜底',fn:()=>{web.stop();report();}},
       {label:'$(list-unordered) 查看配置与变更记录',fn:report}
     ],{title:'Kiro Auto Approve · ' + mode,ignoreFocusOut:true});
     if (item) await item.fn();
@@ -255,7 +282,7 @@ function activate(context) {
         });
     });
   }
-  subscribe(ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
+  subscribe(ws.onDidChangeWorkspaceFolders(inspect),ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
     if (e.affectsConfiguration(modelSection)) {
       generation++;
       writes = [];

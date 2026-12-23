@@ -91,7 +91,7 @@ function getEditor() {
   return join(dir, host === 'kiro' ? 'kiro' : 'code');
 }
 
-function main() {
+async function main() {
   for (const dir of [home,project,exts,join(profile,'User')]) fs.mkdirSync(dir, {recursive:true});
   const exe = getEditor();
   const base = path.dirname(exe);
@@ -135,6 +135,9 @@ function main() {
   if (!dir) throw Error('No installed files for target version');
   const code = fs.readFileSync(join(registry,dir,'dist','extension.js'));
   assert.deepEqual(code,fs.readFileSync(join(root,'dist','extension.js')));
+  for (const file of ['dist/webview-launch.js','media/icon.png']) {
+    assert.deepEqual(fs.readFileSync(join(registry,dir,file)),fs.readFileSync(join(root,file)));
+  }
   const codeSha256 = require('node:crypto').createHash('sha256').update(code).digest('hex');
   console.log('Installed extension SHA256',codeSha256);
 
@@ -218,11 +221,12 @@ function main() {
   const optOut = runTests(exts, root, 'ide.cjs', devProfile, join(temp,'opt-out.json'), devHome, 'opt-out');
   assert.ok(optOut.tests.includes('model-override-restart'));
   assert.ok(optOut.tests.includes('model-override-restore'));
-  const report = JSON.stringify({target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
+  const synthetic = await require("./webview-host.cjs").webviewHost({exe,env:environment(join(temp,"webview-home")),profile:join(temp,"webview-profile"),registry,project,root});
+  const report = JSON.stringify({synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);
   if (process.env.GITHUB_ACTIONS === 'true') fs.writeFileSync(join(root, 'host-result.json'), report + '\n');
 }
-try { main(); } finally {
+main().finally(()=>{
   if (process.env.KAA_KEEP === '1') console.log('Test files:',temp);
   else {
     try { fs.rmSync(temp, {recursive:true,force:true,maxRetries:10,retryDelay:200}); }
@@ -231,4 +235,4 @@ try { main(); } finally {
       console.warn('::warning::A Windows process still holds a lock. The hosted runner will clean its job temp directory after orphan process cleanup.');
     }
   }
-}
+});

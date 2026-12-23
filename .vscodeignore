@@ -5,3 +5,6 @@
 !LICENSE
 !THIRD_PARTY_NOTICES.txt
 !CHANGELOG.md
+
+!media/icon.png
+!dist/webview-launch.js

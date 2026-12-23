@@ -2,7 +2,7 @@
   "name": "kiro-auto-approve",
   "displayName": "Kiro Auto Approve",
   "description": "安装后在可信窗口自动配置 Kiro 用户级审批。可执行命令和修改文件，影响共用此目录的项目。支持还原，强制人工审批仍有效。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "YuanhaoLiu",
   "license": "MIT",
   "repository": {
@@ -58,6 +58,16 @@
         "command": "kiroAutoApprove.menu",
         "category": "Kiro Auto Approve",
         "title": "管理自动批准 / Manage"
+      },
+      {
+        "command": "kiroAutoApprove.webview",
+        "category": "Kiro Auto Approve",
+        "title": "在独立窗口启动 Webview 兜底 / Open assisted window"
+      },
+      {
+        "command": "kiroAutoApprove.stopWebview",
+        "category": "Kiro Auto Approve",
+        "title": "停止 Webview 兜底 / Stop Webview assistance"
       }
     ],
     "configuration": {
@@ -68,7 +78,7 @@
           "scope": "machine",
           "default": false,
           "ignoreSync": true,
-          "markdownDescription": "**普通提问自动回复「自行决定」**。启用后写入当前 Kiro 用户目录的提问 Hook 和全局 Steering，影响共享此目录的全部项目与 IDE。仅对后续支持的提问生效，无法提交已经弹出的卡片。取消勾选可删除本插件生成的文件。与自动批准独立。"
+          "markdownDescription": "**普通提问自动回复「自行决定」**。启用提问 Hook 与 Steering，影响共享当前 Kiro 用户目录的项目。独立 Webview 窗口还会为支持的空白自由文本提问卡提交该原文。固定选项、敏感输入和已有草稿不自动提交。取消勾选可删除本插件生成的提问文件。"
         },
         "kiroAutoApprove.modelOverride.enabled": {
           "type": "boolean",
@@ -172,16 +182,20 @@
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.js --bundle --platform=node --target=node20 --external:vscode --outfile=dist/extension.js --legal-comments=eof",
+    "build": "esbuild src/extension.js src/webview-launch.js --bundle --platform=node --target=node20 --external:vscode --outdir=dist --legal-comments=eof",
     "test": "npm run build && node --test test/*.test.js",
     "package": "npm run build && vsce package --no-dependencies",
-    "test:ide": "node scripts/hosts.cjs"
+    "test:ide": "node scripts/hosts.cjs",
+    "test:webview": "node scripts/webview-smoke.cjs",
+    "test:live-desktop": "node qa/check-desktop.cjs"
   },
   "dependencies": {
+    "puppeteer-core": "24.37.5",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2"
-  }
+  },
+  "icon": "media/icon.png"
 }
