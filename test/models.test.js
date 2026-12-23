@@ -182,3 +182,39 @@ test('Watch filters by shared store and extension identity, then detaches on dis
   s.notify({ shared: true, key: ide });
   assert.equal(calls, 1);
 });
+
+test('model preference conflicts retry only while this selection is current',async()=>{
+  const {syncStable} = require('../src/models');
+  let attempts = 0;
+  const conflict = Object.assign(Error('busy'),{code:'KAA_PREF_CHANGED'});
+  const prefs = {async sync(){if (++attempts<3) throw conflict; return {status:'applied'};}};
+  const delays = [];
+  assert.equal((await syncStable(prefs,on,()=>true,ms=>delays.push(ms))).status,'applied');
+  assert.deepEqual(delays,[120,360]);
+  attempts=0;
+  assert.equal(await syncStable(prefs,on,()=>attempts===0,()=>{}),undefined);
+  assert.equal(attempts,1);
+  await assert.rejects(syncStable({sync(){throw Error('unavailable');}},on,()=>true,()=>assert.fail()),/unavailable/);
+  let tries=0;
+  await assert.rejects(syncStable({sync(){tries++;throw conflict;}},on,()=>true,()=>{}),/busy/);
+  assert.equal(tries,4);
+});
+
+test('monitor coalesces continuous notifications, checks missing events and stops on disable',async()=>{
+  const {createMonitor}=require('../src/models');
+  let timer,heartbeat,called=0;
+  const clock = {
+    setTimeout(fn,ms){assert.equal(ms,180);assert.ok(!timer);timer=fn;return 12;},
+    clearTimeout(){timer=undefined;},
+    setInterval(fn,ms){assert.equal(ms,4000);heartbeat=fn;return 13;},
+    clearInterval(){heartbeat=undefined;}
+  };
+  const m=createMonitor(async()=>{called++;},clock);
+  const fire=async()=>{const f=timer;timer=undefined;await f();};
+  for(let i=0;i<20;i++)m.tick();
+  await fire(); assert.equal(called,1);
+  heartbeat(); await fire(); assert.equal(called,2);
+  m.tick(); m.dispose(); m.tick();
+  assert.equal(timer,undefined);
+  assert.equal(heartbeat,undefined);
+});

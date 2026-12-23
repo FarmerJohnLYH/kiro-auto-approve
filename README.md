@@ -30,7 +30,7 @@
 | `kiroAutoApprove.modelOverride.customModelId` | 空 | 仅在选择 `custom` 时使用，填写 Kiro 支持的准确 ID |
 | `kiroAutoApprove.modelOverride.effort` | `inherit` | 沿用 Kiro，或选 `none`、`low`、`medium`、`high`、`xhigh`、`max`。每个模型支持的档位不同 |
 
-**作用范围** 这四项按机器和宿主配置保存。启用后覆盖 Kiro 记住的最近选择，检测到原生偏好更改时会再次应用。已打开的会话仍可临时切换，插件不会重发消息或替换运行中的任务。若希望在 Kiro 中永久改变默认值，请先关闭本开关。关闭时仅还原仍为插件所写的值，保留之后尚未被覆盖的手动修改。
+**作用范围** 这四项按机器和宿主配置保存。启用后覆盖 Kiro 记住的最近选择，检测到原生偏好更改时会再次应用。仅在开关启用时每 4 秒复核一次，避免宿主漏发变更事件。已打开的会话仍可临时切换，插件不会重发消息或替换运行中的任务。若希望在 Kiro 中永久改变默认值，请先关闭本开关。关闭时仅还原仍为插件所写的值，保留之后尚未被覆盖的手动修改。
 
 **兼容性与费用** VS Code 的 `kiroExtension.agentModelSelection` 已废弃。插件使用非公开的宿主偏好接口，合并修改 Kiro 用户配置中的 `lastSelectedModelId` 和 `lastSelectedEffortLevel`，只在本插件的全局状态中保存这两项的还原记录。不会改写 Kiro 程序、直接操作 IDE 数据库或修改 CLI 的模型配置。接口变化、并发修改或缺少支持时将显示错误，审批功能独立运行。状态栏菜单的回读结果仅表示本地偏好，不能证明服务端接受了选择。
 

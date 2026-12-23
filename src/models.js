@@ -7,7 +7,7 @@ const hosts = ['kiro.kiroagent','kiro.kiro-for-vscode'];
 const levels = ['inherit','none','low','medium','high','xhigh','max'];
 const idPattern = /^[a-z0-9][a-z0-9_./:+-]{0,127}$/i;
 const problem = () => Error('当前宿主不支持 Kiro 模型偏好适配，未确认偏好变更。请检查 Kiro 的模型面板。');
-const conflict = () => Error('Kiro 偏好正在变化，已停止本次写入。请检查设置或稍后重试。');
+const conflict = () => Object.assign(Error('Kiro 偏好正在变化，已停止本次写入。请检查设置或稍后重试。'),{code:'KAA_PREF_CHANGED'});
 
 function selection(input) {
   if (input.enabled !== true) return {};
@@ -64,7 +64,7 @@ function createPreferences({memento,extensionId}) {
     const old = memento.get(key) || {};
     if (!input.enabled && !Object.keys(old).length) return {status:'off'};
     for (const [f,r] of Object.entries(old)) {
-      if (!fields.includes(f) || !r || !['string'].includes(typeof r.after) ||
+      if (!fields.includes(f) || !r || typeof r.after !== 'string' ||
           (r.before !== undefined && r.before !== null && typeof r.before !== 'string')) throw problem();
     }
     const base = await snapshot();
@@ -115,4 +115,35 @@ function createPreferences({memento,extensionId}) {
   }
   return {sync,read,watch,hasBackup};
 }
-module.exports = {createPreferences,selection};
+// Retry only a compare-before-write collision, never a malformed preference
+// or a failed service call. A changed selection invalidates the original task.
+async function syncStable(prefs,input,isCurrent,delay = ms=>new Promise(r=>setTimeout(r,ms))) {
+  for (const ms of [0,120,360,900]) {
+    if (ms) await delay(ms);
+    if (!isCurrent()) return;
+    try { return await prefs.sync(input); }
+    catch (e) {
+      if (e.code !== 'KAA_PREF_CHANGED' || ms === 900) throw e;
+    }
+  }
+}
+
+// A stream of unrelated changes must not postpone the first check forever.
+// Keep a slow backstop in case the host misses a native change notification.
+function createMonitor(check, clock = globalThis) {
+  let pending, disposed = false;
+  const tick = () => {
+    if (disposed || pending !== undefined) return;
+    pending = clock.setTimeout(async()=>{
+      try { if (!disposed) await check(); }
+      finally { pending = undefined; }
+    },180);
+  };
+  const idle = clock.setInterval(tick,4000);
+  return {tick,dispose(){
+    disposed = true;
+    clock.clearInterval(idle);
+    clock.clearTimeout(pending);
+  }};
+}
+module.exports = {createPreferences,selection,syncStable,createMonitor};

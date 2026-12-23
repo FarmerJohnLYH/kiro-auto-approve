@@ -7,7 +7,7 @@ const { store, resolveRoot } = require('./files');
 const { planPolicy } = require('./policy');
 const { autoStart, pause, manual } = require('./startup');
 const { approvalHook, plan, questions, journal } = require('./controller');
-const { createPreferences, selection } = require('./models');
+const { createPreferences, selection, syncStable, createMonitor } = require('./models');
 const { questionFiles } = require('./questions');
 
 const ws = vscode.workspace, ui = vscode.window;
@@ -56,7 +56,7 @@ function activate(context) {
   const subscribe = (...items) => context.subscriptions.push(...items);
   subscribe(output,bar);
   const modelSection = prefix + 'modelOverride';
-  let preferences, modelEvents, timer, closed = false;
+  let preferences, modelEvents, monitor, closed = false, generation = 0;
   let modelSummary = '模型优先设置 · 关闭';
   let writes = [];
   const modelOptions = () => {
@@ -70,16 +70,12 @@ function activate(context) {
     return preferences ??= createPreferences({memento:context.globalState,extensionId:ext.id});
   }
   function stopWatching() {
-    clearTimeout(timer);
+    monitor?.dispose();
+    monitor = undefined;
     modelEvents?.dispose();
     modelEvents = undefined;
   }
   subscribe({dispose(){ closed = true; stopWatching(); }});
-  function recheck() {
-    if (closed || !modelEvents) return;
-    clearTimeout(timer);
-    timer = setTimeout(()=>{if (!closed) void enqueue(()=>syncModel(false));},180);
-  }
   async function syncModel(notify) {
     if (closed || !ws.isTrusted || !config.available()) return;
     const options = modelOptions();
@@ -92,8 +88,13 @@ function activate(context) {
       }
     }
     try {
-      if (options.enabled && !modelEvents) modelEvents = prefs.watch(recheck);
-      const r = await prefs.sync(options);
+      if (options.enabled && !modelEvents) {
+        monitor = createMonitor(()=>enqueue(()=>syncModel(false)));
+        modelEvents = prefs.watch(monitor.tick);
+      }
+      const current = generation;
+      const r = await syncStable(prefs,options,()=>!closed && current === generation && ws.isTrusted && config.available());
+      if (!r) return;
       const wanted = selection(options);
       modelSummary = options.enabled
         ? '新会话偏好已回读 · ' + wanted.model + ' · ' + (wanted.effort || '沿用 Kiro 强度')
@@ -256,6 +257,7 @@ function activate(context) {
   }
   subscribe(ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
     if (e.affectsConfiguration(modelSection)) {
+      generation++;
       writes = [];
       void enqueue(()=>syncModel(true));
     }
