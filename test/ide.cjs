@@ -143,24 +143,49 @@ exports.run = async () => {
     for (const key of ['policy','hook','journal']) assert.equal(db.read(key),null);
     return finish();
   }
+  assert.equal(config.inspect().value,'Supervised');
+  assert.equal(api.inspect().mode,'权限');
+  assert.equal(db.read('hook'),null);
+  const prefs=()=>vscode.workspace.getConfiguration('kiroAutoApprove.channels');
+  const defaults={permission:true,hook:false,webview:false};
+  for(const [k,v] of Object.entries(defaults))assert.equal(prefs().get(k),v);
+  const setChannel=async(k,v,expectedMode)=>{
+    await prefs().update(k,v,vscode.ConfigurationTarget.Global);
+    const deadline=Date.now()+10000;
+    do {
+      await api.settle();
+      if (prefs().get(k)===(v??defaults[k]) && api.inspect().mode===expectedMode)break;
+      await new Promise(r=>setTimeout(r,80));
+    }while(Date.now()<deadline);
+    assert.equal(prefs().get(k),v??defaults[k]);
+    assert.equal(api.inspect().mode,expectedMode);
+    assert.equal(db.read('question'),null);
+    assert.equal(db.read('steering'),null);
+  };
+  const original=db.read('policy');
+  assert.deepEqual(yaml.parse(original),allow);
+  assert.deepEqual(JSON.parse(db.read('journal')).settings,{});
+  await setChannel('webview',true,'权限');
+  await setChannel('webview',undefined,'权限');
+  assert.equal(config.inspect().value,'Supervised');
+  assert.equal(db.read('policy'),original);
+  await setChannel('hook',true,'双通道');
+  assert.equal(db.read('policy'),original);
   assert.equal(config.inspect().value,'Autopilot');
-  assert.equal(api.inspect().mode,'双通道');
-  const prefs=vscode.workspace.getConfiguration('kiroAutoApprove.channels');
-  for(const k of ['permission','hook','webview'])assert.equal(prefs.get(k),true);
-  for(const k of ['permission','hook']){
-    const file=k==='permission'?'policy':'hook',other=file==='policy'?'hook':'policy';
-    const preserved=db.read(other);
-    await prefs.update(k,false,vscode.ConfigurationTarget.Global);
-    await api.settle();
-    assert.equal(db.read(file),null);
-    assert.equal(db.read(other),preserved);
-    await prefs.update(k,undefined,vscode.ConfigurationTarget.Global);
-    await api.settle();
-    assert.ok(db.read(file));
-  }
-  report.tests.push('native-approval-checkboxes');
-  assert.deepEqual(yaml.parse(db.read('policy')),allow);
   assert.equal(JSON.parse(db.read('journal')).setting.before,'Supervised');
+  const hook=db.read('hook');
+  assert.equal(JSON.parse(hook).hooks[0].trigger,'PermissionRequest');
+  await setChannel('permission',false,'Hook');
+  assert.equal(db.read('policy'),null);
+  assert.equal(db.read('hook'),hook);
+  await setChannel('permission',undefined,'双通道');
+  assert.equal(db.read('hook'),hook);
+  await setChannel('hook',undefined,'权限');
+  assert.equal(config.inspect().value,'Supervised');
+  assert.equal(db.read('hook'),null);
+  assert.deepEqual(JSON.parse(db.read('journal')).settings,{});
+  report.tests.push('native-approval-checkboxes','permission-only-default','hook-opt-in-restores-autonomy');
+  assert.deepEqual(yaml.parse(db.read('policy')),allow);
   assert.equal(paused(),false);
   await api.restore();
   assert.ok(paused());
@@ -192,6 +217,7 @@ exports.run = async () => {
   const fallback = await api.enable('policy',true);
   assert.ok(fallback.some(s=>s.includes('自动回退')));
   assert.equal(api.inspect().mode,'权限');
+  assert.equal(config.inspect().value,'Supervised');
   await api.restore();
   report.tests.push('editor-failure-direct-write');
   await api.enable('hook');

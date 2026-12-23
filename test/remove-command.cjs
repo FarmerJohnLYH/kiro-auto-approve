@@ -23,8 +23,24 @@ exports.run=async()=>{
   while(digest(await readModel())!==expected && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,100));
   assert.equal(digest(await readModel()),expected,'Production extension did not apply both model and effort');
   assert.deepEqual(flags(),[true,true,true],'Enabled flag must be saved before uninstall');
+  // Enable the optional channel explicitly so post-uninstall cleanup has
+  // a real managed Hook and Autopilot change to restore.
+  const key=(process.env.KAA_HOST==='kiro'?'kiroAgent':'kiroExtension')+'.agentAutonomy';
+  assert.equal(process.env.KIRO_HOME,path.join(root,'home','.kiro'));
+  const hook=path.join(process.env.KIRO_HOME,'hooks','kiro-auto-approve.json');
+  assert.equal(fs.existsSync(hook),false);
+  assert.equal(vscode.workspace.getConfiguration().get(key),'Supervised');
+  await vscode.workspace.getConfiguration().update('kiroAutoApprove.channels.hook',true,vscode.ConfigurationTarget.Global);
+  const until=Date.now()+15000;
+  while(Date.now()<until && (!fs.existsSync(hook) || vscode.workspace.getConfiguration().get(key)!=='Autopilot'))
+    await new Promise(resolve=>setTimeout(resolve,100));
+  assert.equal(vscode.workspace.getConfiguration().get(key),'Autopilot');
+  const definition=JSON.parse(fs.readFileSync(hook,'utf8'));
+  assert.equal(definition.hooks.length,1);
+  assert.equal(definition.hooks[0].trigger,'PermissionRequest');
+  assert.match(definition.hooks[0].action.command,/allow/);
   // Do not disable the feature, invoke the extension's own rollback, or edit its files.
   await vscode.commands.executeCommand('workbench.extensions.uninstallExtension',id);
   await new Promise(resolve=>setTimeout(resolve,1200));
-  fs.writeFileSync(out,JSON.stringify({phase:'uninstall',ok:true,modelOverrideEnabled:true,nativeBothChanged:true}),{flag:'wx'});
+  fs.writeFileSync(out,JSON.stringify({phase:'uninstall',ok:true,hookOptedIn:true,modelOverrideEnabled:true,nativeBothChanged:true}),{flag:'wx'});
 };

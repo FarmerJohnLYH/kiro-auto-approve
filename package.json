@@ -1,8 +1,8 @@
 {
   "name": "kiro-auto-approve",
   "displayName": "Kiro Auto Approve",
-  "description": "安装后在可信窗口自动配置 Kiro 用户级审批。可执行命令和修改文件，影响共用此目录的项目。支持还原，强制人工审批仍有效。",
-  "version": "1.0.3",
+  "description": "默认只在 Kiro 用户权限文件中添加允许规则。可按需启用审批 Hook、提问代答和模型偏好。自动审批可能执行命令或改写文件。",
+  "version": "1.0.4",
   "publisher": "YuanhaoLiu",
   "license": "MIT",
   "repository": {
@@ -83,28 +83,53 @@
     "configuration": {
       "title": "Kiro Auto Approve",
       "properties": {
+        "kiroAutoApprove.channels.permission": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": true,
+          "order": 1,
+          "markdownDescription": "**权限规则**　在 `permissions.yaml` 中允许工具自动执行，包括运行命令和修改文件。"
+        },
+        "kiroAutoApprove.channels.hook": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": false,
+          "order": 2,
+          "markdownDescription": "**审批 Hook**　切换到 Autopilot，自动批准仍需确认的普通工具请求。"
+        },
+        "kiroAutoApprove.channels.webview": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": false,
+          "order": 3,
+          "markdownDescription": "**界面审批**　在本地 Autopilot 模式下自动点击批准。需从命令面板启动独立窗口。"
+        },
         "kiroAutoApprove.answerQuestions": {
           "type": "boolean",
           "scope": "machine",
           "default": false,
           "ignoreSync": true,
-          "markdownDescription": "**普通提问自动回复「自行决定」**。启用提问 Hook 与 Steering，影响共享当前 Kiro 用户目录的项目。独立 Webview 窗口还会为支持的空白自由文本提问卡提交该原文。固定选项、敏感输入和已有草稿不自动提交。取消勾选可删除本插件生成的提问文件。"
+          "markdownDescription": "**自动回复「自行决定」**　通过提问 Hook 和 Steering 处理普通澄清问题。",
+          "order": 4
         },
         "kiroAutoApprove.modelOverride.enabled": {
           "type": "boolean",
           "scope": "machine",
           "ignoreSync": true,
           "default": false,
-          "order": 20,
-          "markdownDescription": "**优先使用下方的默认模型和推理强度**。仅影响此 IDE 用户配置的新建本地 Kiro 会话。通过非公开的宿主偏好接口覆盖 Kiro 上次选择，关闭或卸载时自动恢复原有模型和强度，保留后续手动修改。可能增加费用。"
+          "order": 5,
+          "markdownDescription": "**优先使用指定模型和推理强度**　仅影响新建本地会话。关闭或卸载时恢复原设置。"
         },
         "kiroAutoApprove.modelOverride.model": {
           "type": "string",
           "scope": "machine",
           "ignoreSync": true,
           "default": "auto",
-          "order": 21,
-          "markdownDescription": "**默认模型**。请以 Kiro 聊天模型列表中本账号可用的模型为准。列表为常用 ID，可选 custom 自行填写。",
+          "order": 6,
+          "markdownDescription": "选择账号可用的模型，或选择「自定义模型 ID」。",
           "enum": [
             "auto",
             "claude-sonnet-4.5",
@@ -152,23 +177,13 @@
             "自定义模型 ID"
           ]
         },
-        "kiroAutoApprove.modelOverride.customModelId": {
-          "type": "string",
-          "scope": "machine",
-          "ignoreSync": true,
-          "default": "",
-          "order": 22,
-          "markdownDescription": "**自定义模型 ID**。仅当默认模型为 custom 时使用。输入模型 ID，不能填显示名称或密钥。",
-          "maxLength": 128,
-          "pattern": "^$|^[a-zA-Z0-9][a-zA-Z0-9_./:+-]{0,127}$"
-        },
         "kiroAutoApprove.modelOverride.effort": {
           "type": "string",
           "scope": "machine",
           "ignoreSync": true,
           "default": "inherit",
-          "order": 23,
-          "markdownDescription": "**默认推理强度**。只有模型自身支持的档位才会生效。选择 inherit 时保留 Kiro 原强度。更高强度可能消耗更多额度。",
+          "order": 7,
+          "markdownDescription": "推理强度越高，可能消耗越多额度。",
           "enum": [
             "inherit",
             "none",
@@ -188,29 +203,15 @@
             "最大"
           ]
         },
-        "kiroAutoApprove.channels.permission": {
-          "type": "boolean",
+        "kiroAutoApprove.modelOverride.customModelId": {
+          "type": "string",
           "scope": "machine",
           "ignoreSync": true,
-          "default": true,
-          "order": 1,
-          "markdownDescription": "权限规则 · 在 Kiro 的 permissions.yaml 中添加全量允许规则。关闭时恢复本插件修改前的文件。 可能造成无人审核的工具执行。"
-        },
-        "kiroAutoApprove.channels.hook": {
-          "type": "boolean",
-          "scope": "machine",
-          "ignoreSync": true,
-          "default": true,
-          "order": 2,
-          "markdownDescription": "审批 Hook · 自动回答普通 PermissionRequest。关闭后移除本插件创建的 Hook。 可能造成无人审核的工具执行。"
-        },
-        "kiroAutoApprove.channels.webview": {
-          "type": "boolean",
-          "scope": "machine",
-          "ignoreSync": true,
-          "default": true,
-          "order": 3,
-          "markdownDescription": "Webview 兜底 · 在本插件启动的独立本地窗口处理已识别的审批卡片。Remote SSH 窗口不支持此通道。 可能造成无人审核的工具执行。"
+          "default": "",
+          "order": 8,
+          "markdownDescription": "仅选择「自定义模型 ID」时填写。",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9][a-zA-Z0-9_./:+-]{0,127}$"
         }
       }
     }
