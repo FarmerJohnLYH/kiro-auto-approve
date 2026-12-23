@@ -38,7 +38,8 @@ function download(url, file) {
 function getEditor() {
   if (process.env.KAA_EXE) return path.resolve(process.env.KAA_EXE);
   const code = win ? target + '-archive' : target;
-  let url = 'https://update.code.visualstudio.com/latest/' + code + '/stable';
+  const codeDownload = code === 'darwin-x64' ? 'darwin' : code;
+  let url = 'https://update.code.visualstudio.com/latest/' + codeDownload + '/stable';
   const ext = win || mac ? '.zip' : '.tar.gz';
   if (host === 'kiro') {
     const base = 'https://prod.download.desktop.kiro.dev/';
