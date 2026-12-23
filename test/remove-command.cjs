@@ -41,6 +41,13 @@ exports.run=async()=>{
   assert.match(definition.hooks[0].action.command,/allow/);
   // Do not disable the feature, invoke the extension's own rollback, or edit its files.
   await vscode.commands.executeCommand('workbench.extensions.uninstallExtension',id);
-  await new Promise(resolve=>setTimeout(resolve,1200));
-  fs.writeFileSync(out,JSON.stringify({phase:'uninstall',ok:true,hookOptedIn:true,modelOverrideEnabled:true,nativeBothChanged:true}),{flag:'wx'});
+  const restoredBy=Date.now()+6000;
+  while(Date.now()<restoredBy && (vscode.workspace.getConfiguration().get(key)!=='Supervised' ||
+    digest(await readModel())!==digest(original) || flags().some(value=>value===true)))
+    await new Promise(resolve=>setTimeout(resolve,80));
+  assert.equal(vscode.workspace.getConfiguration().get(key),'Supervised','Autonomy must be restored before exit');
+  assert.equal(digest(await readModel()),digest(original),'Model must be restored before exit');
+  assert.ok(flags().every(v=>v===undefined || v===false));
+  await new Promise(resolve=>setTimeout(resolve,600));
+  fs.writeFileSync(out,JSON.stringify({phase:'uninstall',ok:true,liveRestore:true,hookOptedIn:true,modelOverrideEnabled:true,nativeBothChanged:true}),{flag:'wx'});
 };

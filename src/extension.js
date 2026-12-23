@@ -7,7 +7,7 @@ const { store, resolveRoot } = require('./files');
 const { planPolicy } = require('./policy');
 const { reconcile } = require('./channels');
 const { pause, manual } = require('./startup');
-const { approvalHook, plan, questions, journal } = require('./controller');
+const { approvalHook, plan, questions, journal, restoreSetting } = require('./controller');
 const { createPreferences, selection, syncStable, createMonitor } = require('./models');
 const {rememberProfile,watchRemoval,releaseModel,enabledKey}=require('./model-uninstall');
 const { companion, markWindow } = require('./webview');
@@ -98,13 +98,29 @@ function activate(context) {
     rememberProfile(db,config.settingsFile,false);
     modelSummary='模型优先设置 · 关闭';
   }
-  function watchModelRemoval() {
-    if(removing || removalWatch)return;
-    try {rememberProfile(db,config.settingsFile,true);}
-    catch(e){log('无法记录模型开关路径 '+e.message);}
+  function watchUninstall() {
+    if(removing || closed)return;
+    const model=modelOptions().enabled;
+    const hook=channels().hook;
+    if(model) {
+      try {rememberProfile(db,config.settingsFile,true);}
+      catch(e){log('无法记录模型开关路径 '+e.message);}
+    }
+    if(!model && !hook) {
+      removalWatch?.dispose();
+      removalWatch=undefined;
+      return;
+    }
+    if(removalWatch)return;
     removalWatch=watchRemoval(context.extension,config.settingsFile,()=>{
       freezeModel();
       web.stop();
+      // Restore via the live configuration API before Kiro can cache Autopilot
+      // on relaunch. Keep the journal for the independent post-uninstall retry.
+      void enqueue(async()=>{
+        const row=journal(db)?.settings[config.key];
+        if(row)await restoreSetting(config,row,log);
+      });
       void enqueue(closeModel);
     });
   }
@@ -112,10 +128,7 @@ function activate(context) {
     if (closed || removing || !ws.isTrusted || !config.available()) return;
     const options = modelOptions();
     const prefs = adapter();
-    if(options.enabled)watchModelRemoval();
     if (!options.enabled) {
-      removalWatch?.dispose();
-      removalWatch=undefined;
       stopWatching();
       if(prefs.hasBackup())rememberProfile(db,config.settingsFile,false);
       if (!prefs.hasBackup()) {
@@ -277,7 +290,7 @@ function activate(context) {
         await vscode.commands.executeCommand(action,context.extension.id);
       } catch(e) {
         removing=false;
-        if(modelOptions().enabled)watchModelRemoval();
+        watchUninstall();
         throw e;
       }
     });
@@ -327,20 +340,22 @@ function activate(context) {
     });
   }
   subscribe(ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
+    if(closed || removing)return;
     if(e.affectsConfiguration(channelSection) && ws.isTrusted && config.available()) {
+      if(e.affectsConfiguration(channelSection+'.hook'))watchUninstall();
       if(!channels().webview)web.stop();
       if(e.affectsConfiguration(channelSection+'.permission') || e.affectsConfiguration(channelSection+'.hook'))
         void enqueue(async()=>{const r=await syncChannels(true);if(r.status==='changed') report();});
     }
-    if (!removing && e.affectsConfiguration(modelSection)) {
-      if(modelOptions().enabled)watchModelRemoval();
+    if (e.affectsConfiguration(modelSection)) {
+      watchUninstall();
       generation++;
       writes = [];
       void enqueue(()=>syncModel(true));
     }
     if (e.affectsConfiguration(setting)) void enqueue(()=>switchQuestions(ws.getConfiguration().get(setting,false)));
   }),vscode.extensions.onDidChange(scheduleStart));
-  if (modelOptions().enabled) watchModelRemoval();
+  watchUninstall();
   scheduleStart();
   // Test driver is available only to explicitly launched extension tests with a private home.
   if (test) return {

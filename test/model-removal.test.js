@@ -78,11 +78,11 @@ test('installed bundle contains no status bar registration or manual uninstall p
 
 // Run the real packaged entry point with an isolated, in-memory editor API.
 // A partial rollback must not accidentally opt out of releasing model control.
-for (const name of ['Kiro','Visual Studio Code'])test(name+' selected uninstall restores both preferences with no status API',async t=>{
-  const {temp,profile,extension}=lab(t);
+for (const name of ['Kiro','Visual Studio Code'])for(const mode of ['selected','native','hook-only'])test(name+' '+mode+' uninstall restores active settings with no status API',async t=>{
+  const {temp,profile,extension,registry}=lab(t);
   const previous=process.env.KAA_TEST_HOME;
   process.env.KAA_TEST_HOME=temp;
-  const settings={[enabledKey]:true,'kiroAutoApprove.modelOverride.model':'auto','kiroAutoApprove.modelOverride.effort':'medium',
+  const settings={[enabledKey]:mode!=='hook-only','kiroAutoApprove.modelOverride.model':'auto','kiroAutoApprove.modelOverride.effort':'medium',
     [(name==='Kiro'?'kiroAgent':'kiroExtension')+'.agentAutonomy']:'Supervised'};
   const initial={lastSelectedModelId:'original',lastSelectedEffortLevel:'low',other:42};
   let native={...initial},removed=0,cancel=true,changed;
@@ -113,7 +113,7 @@ for (const name of ['Kiro','Visual Studio Code'])test(name+' selected uninstall 
   const driver=m.exports.activate(context);
   await driver.settle();
   assert.deepEqual(errors,[]);
-  assert.deepEqual(native,{lastSelectedModelId:'auto',lastSelectedEffortLevel:'medium',other:42});
+  assert.deepEqual(native,mode==='hook-only'?initial:{lastSelectedModelId:'auto',lastSelectedEffortLevel:'medium',other:42});
   assert.equal(driver.config.inspect().value,'Supervised');
   assert.equal(driver.inspect().mode,'权限');
   assert.equal(driver.inspect().issue,false);
@@ -125,6 +125,17 @@ for (const name of ['Kiro','Visual Studio Code'])test(name+' selected uninstall 
   await driver.settle();
   assert.equal(driver.config.inspect().value,'Autopilot');
   assert.equal(driver.inspect().mode,'双通道');
+  if(mode!=='selected'){
+    fs.writeFileSync(registry,'[]');
+    for(let i=0;i<60 && driver.config.inspect().value!=='Supervised';i++)await delay(50);
+    await driver.settle();
+    assert.equal(driver.config.inspect().value,'Supervised');
+    assert.deepEqual(native,initial);
+    assert.equal(settings[enabledKey],false);
+    assert.deepEqual(errors,[]);
+    assert.equal(saved.size,0);
+    return;
+  }
   await commands.get('kiroAutoApprove.uninstall')();
   assert.equal(removed,0);
   assert.equal(settings[enabledKey],true);
