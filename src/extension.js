@@ -5,7 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { store, resolveRoot } = require('./files');
 const { planPolicy } = require('./policy');
-const { autoStart, pause, manual } = require('./startup');
+const { reconcile } = require('./channels');
+const { pause, manual } = require('./startup');
 const { approvalHook, plan, questions, journal } = require('./controller');
 const { createPreferences, selection, syncStable, createMonitor } = require('./models');
 const { companion, markWindow } = require('./webview');
@@ -121,12 +122,17 @@ function activate(context) {
     if (!ws.isTrusted) throw Error('请先在可信工作区启用。');
     if (!config.available()) throw Error('当前窗口未找到 ' + config.id + '。请在 Kiro 所在的扩展宿主安装和启用插件。');
   }
+  const channelSection=prefix+'channels';
+  const channels=()=>{
+    const c=ws.getConfiguration(channelSection);
+    return {policy:c.get('permission',true),hook:c.get('hook',true),webview:c.get('webview',true)};
+  };
+  const syncChannels=explicit=>reconcile(db,config,{...channels(),explicit,edit,log});
   const web = companion({vscode,context,config,log,update:()=>{if (!closed) inspect();},
     permissions:()=>{
-      const active = !closed && ws.isTrusted;
+      const active = !closed && ws.isTrusted && channels().webview;
       const enabled = active && db.read('paused') === null &&
-        config.inspect().value === 'Autopilot' && db.read('hook')===approvalHook() &&
-        journal(db)?.mode!=='policy';
+        config.inspect().value === 'Autopilot';
       const answer = active && ws.getConfiguration().get(setting,false) &&
         Object.entries(questionFiles()).every(([key,value])=>db.read(key)===value);
       return {approve:enabled,answer};
@@ -135,12 +141,14 @@ function activate(context) {
   subscribe(web);
   function startWebview() {
     requireHost();
+    if(!channels().webview) throw Error('请在扩展设置中勾选 Channels › Webview。');
     web.start();
     void ui.showInformationMessage('已请求打开独立配置窗口。请在其中信任测试项目、登录 Kiro 并打开聊天。界面操作仅适用于可识别的卡片。主窗口可查看状态或停止适配。');
   }
   function inspect() {
     const details = [vscode.env.appName + ' · ' + (vscode.env.remoteName || '本地') + ' · ' + process.platform,root];
-    details.push(modelSummary,...web.summary());
+    const desired=channels();
+    details.push('设置 · Permission '+(desired.policy?'开':'关')+' · Hook '+(desired.hook?'开':'关')+' · Webview '+(desired.webview?'开':'关'),modelSummary,...web.summary());
     let policy = false, hook = false, answer = false, issue = false;
     if (!config.available()) details.push('未找到 ' + config.id);
     details.push(config.key + ' = ' + (config.inspect().value ?? '未知'));
@@ -204,21 +212,13 @@ function activate(context) {
   }
   async function enable() {
     requireHost();
-    const mode = await ui.showQuickPick([
-      {label:'双通道（推荐）',description:'优先使用权限规则，仍需普通确认时由 Hook 代答',id:'both'},
-      {label:'仅权限规则',description:'保留原本的 ask 提示，不创建 Hook',id:'policy'},
-      {label:'仅审批 Hook',description:'不修改 permissions.yaml，普通 ask 自动代答',id:'hook'}
-    ],{title:'Kiro Auto Approve · 选择自动批准方式',ignoreFocusOut:true});
-    if (!mode) return;
-    const preview = plan(db,mode.id,config);
-    const detail = [risk,...preview.lines,'备份位置 ' + db.name('journal')].join('\n\n');
-    const ok = await ui.showWarningMessage('启用 Kiro 用户级自动批准？',{modal:true,detail},'确认启用');
-    if (!ok) return;
-    requireHost();
-    preview.lines.forEach(log);
-    await manual(db,config,preview,edit,log);
+    if(!channels().policy && !channels().hook) return openSettings();
+    if(!await ui.showWarningMessage('应用所勾选的自动批准设置？',{modal:true,detail:risk},'应用'))return;
+    await syncChannels(true);
     report();
-    void ui.showInformationMessage('Kiro · 已处理' + mode.label + '。请新建会话。实际变更见输出。');
+  }
+  function openSettings(){
+    return vscode.commands.executeCommand('workbench.action.openSettings','@ext:YuanhaoLiu.kiro-auto-approve');
   }
   async function rollback() {
     if (!journal(db) && db.read('paused') !== null) return report();
@@ -256,33 +256,14 @@ function activate(context) {
   run('status',report);
   run('webview',startWebview);
   run('stopWebview',()=>{web.stop();report();});
-  run('menu',async()=>{
-    const {mode,answer} = inspect();
-    const item = await ui.showQuickPick([
-      {label:'$(play) 启用自动批准',fn:enable},
-      {label:'$(history) 恢复原审批设置',fn:rollback},
-      {label:'$(settings-gear) 默认模型与推理强度',description:modelSummary,fn:()=>vscode.commands.executeCommand('workbench.action.openSettings','@ext:YuanhaoLiu.kiro-auto-approve modelOverride')},
-      {label:'$(settings-gear) 普通提问 · 自行决定',description:'打开设置',fn:()=>vscode.commands.executeCommand('workbench.action.openSettings','@id:'+setting)},
-      {label:answer ? '$(close) 关闭自行决定' : '$(comment-discussion) 开启自行决定',description:'全局提问 Hook 与 Steering',fn:async()=>{
-        if (ws.getConfiguration().get(setting,false) === !answer) switchQuestions(!answer);
-        else await ws.getConfiguration().update(setting,!answer,vscode.ConfigurationTarget.Global);
-      }},
-      {label:'$(window) 在独立窗口启动 Webview 兜底',description:'独立 IDE 配置，需在新窗口登录',fn:startWebview},
-      {label:'$(debug-stop) 停止 Webview 兜底',fn:()=>{web.stop();report();}},
-      {label:'$(list-unordered) 查看配置与变更记录',fn:report},
-      {label:'$(trash) 选择回退项并卸载',fn:uninstall}
-    ],{title:'Kiro Auto Approve · ' + mode,ignoreFocusOut:true});
-    if (item) await item.fn();
-  });
+  run('menu',openSettings);
   let started = false;
   function scheduleStart() {
     if (started || !ws.isTrusted || !config.available()) return;
     started = true;
     void enqueue(()=>syncModel(false));
     void enqueue(async()=>{
-      const state = await autoStart(db,config,{
-        trusted:ws.isTrusted,available:config.available(),edit,log
-      });
+      const state = await syncChannels(false);
       if (test) return;
       if (state.status === 'changed') {
         void ui.showWarningMessage('Kiro Auto Approve · 检测到外部修改，已保留当前配置。请检查权限。','查看详情')
@@ -298,6 +279,11 @@ function activate(context) {
     });
   }
   subscribe(ws.onDidChangeWorkspaceFolders(inspect),ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
+    if(e.affectsConfiguration(channelSection) && ws.isTrusted && config.available()) {
+      if(!channels().webview)web.stop();
+      if(e.affectsConfiguration(channelSection+'.permission') || e.affectsConfiguration(channelSection+'.hook'))
+        void enqueue(async()=>{const r=await syncChannels(true);if(r.status==='changed') report();});
+    }
     if (e.affectsConfiguration(modelSection)) {
       generation++;
       writes = [];

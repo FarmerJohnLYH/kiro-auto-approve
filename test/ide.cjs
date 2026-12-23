@@ -145,6 +145,20 @@ exports.run = async () => {
   }
   assert.equal(config.inspect().value,'Autopilot');
   assert.equal(api.inspect().mode,'双通道');
+  const prefs=vscode.workspace.getConfiguration('kiroAutoApprove.channels');
+  for(const k of ['permission','hook','webview'])assert.equal(prefs.get(k),true);
+  for(const k of ['permission','hook']){
+    const file=k==='permission'?'policy':'hook',other=file==='policy'?'hook':'policy';
+    const preserved=db.read(other);
+    await prefs.update(k,false,vscode.ConfigurationTarget.Global);
+    await api.settle();
+    assert.equal(db.read(file),null);
+    assert.equal(db.read(other),preserved);
+    await prefs.update(k,undefined,vscode.ConfigurationTarget.Global);
+    await api.settle();
+    assert.ok(db.read(file));
+  }
+  report.tests.push('native-approval-checkboxes');
   assert.deepEqual(yaml.parse(db.read('policy')),allow);
   assert.equal(JSON.parse(db.read('journal')).setting.before,'Supervised');
   assert.equal(paused(),false);

@@ -276,3 +276,32 @@ test('Changed setting in a pending IDE is never overwritten after another IDE pa
   assert.equal(config.global,undefined);
   assert.ok(journal(db).settings[config.key]);
 });
+
+const {reconcile}=require('../src/channels');
+test('SSH stale journal repairs missing Permission and Hook independently without replacing a custom Hook',async t=>{
+ const {db,config,log,start}=setup(t,'kiroExtension.agentAutonomy');
+ await start();
+ db.write('hook',db.read('hook'),'{"custom":true}');
+ db.write('policy',db.read('policy'),null);
+ const sync=()=>reconcile(db,config,{policy:true,hook:true,log});
+ assert.equal((await sync()).status,'changed');
+ assert.ok(hasExplicitRule(db.read('policy')));
+ assert.equal(db.read('hook'),'{"custom":true}');
+ db.write('hook',db.read('hook'),null);
+ await sync();
+ assert.equal(db.read('hook'),approvalHook());
+ await pause(db,config,log);
+ await sync();
+ assert.equal(db.read('policy'),null);assert.equal(db.read('hook'),null);
+});
+test('channel checkboxes are independent, round-trip original rules and opt out when both clear',async t=>{
+ const {db,config,log}=setup(t);
+ const orig='rules:\n  - capability: shell\n    effect: ask\n';
+ db.write('policy',null,orig);
+ for(const [policy,hook] of [[true,true],[false,true],[true,false],[false,false],[true,true]]) {
+  await reconcile(db,config,{policy,hook,log,explicit:true});
+  assert.equal(db.read('hook'),hook?approvalHook():null);
+  if(policy)assert.ok(hasExplicitRule(db.read('policy')));else assert.equal(db.read('policy'),orig);
+  assert.equal(config.global,policy||hook?'Autopilot':'Supervised');
+ }
+});

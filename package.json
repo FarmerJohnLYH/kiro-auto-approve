@@ -182,6 +182,30 @@
             "很高",
             "最大"
           ]
+        },
+        "kiroAutoApprove.channels.permission": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": true,
+          "order": 1,
+          "markdownDescription": "权限规则 · 在 Kiro 的 permissions.yaml 中添加全量允许规则。关闭时恢复本插件修改前的文件。 可能造成无人审核的工具执行。"
+        },
+        "kiroAutoApprove.channels.hook": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": true,
+          "order": 2,
+          "markdownDescription": "审批 Hook · 自动回答普通 PermissionRequest。关闭后移除本插件创建的 Hook。 可能造成无人审核的工具执行。"
+        },
+        "kiroAutoApprove.channels.webview": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": true,
+          "order": 3,
+          "markdownDescription": "Webview 兜底 · 在本插件启动的独立本地窗口处理已识别的审批卡片。Remote SSH 窗口不支持此通道。 可能造成无人审核的工具执行。"
         }
       }
     }
