@@ -106,6 +106,7 @@ W09 和 W11 按「提问工具 Hook 反馈」「原生卡片已提交」「模�
 | W07.cancel、W07.request | 按实际观察 / 0 | none / 分别为 cancelled、request-timeout |
 | W08.pending、W08.restart | true / 0 | none / approval-pending |
 | W09.off※、W09.off-again※ | false / 0 | none / question-pending |
-| W09.on※、W10.question、W11.text、W11.other、W11.fixed、W11.chat、W12.answer | false / 1 | answer-received / completed |
+| W09.on※、W10.question、W11.text、W11.other、W11.fixed、W12.answer | false / 1 | answer-received / completed |
+| W11.chat 纯聊天问句（阴性对照） | false / 0 | none / no-question-tool |
 
 ※ 代表分别追加 `.cold`、`.new`、`.reload` 三个后缀，探针名中不保留 ※。一次验收不可重复填入同一探针、请求摘要或证据摘要。复测单独存档。无合法输入方式的提问必须记为缺口。故障注入、取消和故意停用对照不进入正常审批率。脚本仅报告探针级覆盖，涉及多个工具的探针仍须保留逐请求记录。

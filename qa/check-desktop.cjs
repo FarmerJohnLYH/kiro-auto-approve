@@ -24,7 +24,10 @@ add('primary','W07.recovery',true);
 add('paused','W08.pending W08.restart');
 add('off','W09.off W09.off-again',true);
 add('answer','W09.on',true);
-add('answer','W10.question W11.text W11.other W11.fixed W11.chat W12.answer');
+add('answer','W10.question W11.text W11.other W11.fixed W12.answer');
+
+// Prose in chat is a negative control. Only a question-tool event counts.
+add('prose','W11.chat');
 
 const fields = new Set(('source authenticated version vsixSha256 os arch host hostVersion kiroVersion '+
   'probe sessionHash requestHash evidenceHash tracked button actions manual reply decision result verified').split(' '));
@@ -47,6 +50,7 @@ function matches(e,type) {
     case 'tool-timeout': return once && e.result==='tool-timeout';
     case 'cancelled': case 'request-timeout': return untouched && e.result===type;
     case 'off': return !e.button && untouched && e.result==='question-pending';
+    case 'prose': return !e.button && untouched && e.result==='no-question-tool';
     case 'paused': return e.button && untouched && e.result==='approval-pending';
     default: return false;
   }

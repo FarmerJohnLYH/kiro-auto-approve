@@ -25,6 +25,7 @@ function sample(probe='W03.once',host=hosts[0],n=1) {
     case 'deny': e.decision='policy-deny'; e.result='not-run'; break;
     case 'answer': e.decision='answer-received'; e.actions=1; e.reply='自行决定'; break;
     case 'off': e.result='question-pending'; break;
+    case 'prose': e.result='no-question-tool'; break;
     case 'paused': e.result='approval-pending'; e.button=true; break;
     case 'request-timeout': case 'cancelled': e.result=type; break;
     default: assert.fail('unexpected case');
@@ -116,4 +117,9 @@ test('desktop command returns 0, 1 or 2 and never echoes untrusted input',()=>{
   run(JSON.stringify([{...sample(),token:'DO_NOT_PRINT'}]),1);
   run('DO_NOT_PRINT',2);
   run('{}',2);
+});
+
+test('ordinary chat prose is a negative control, never a question card',()=>{
+  assert.equal(check([sample('W11.chat')]).passed,1);
+  assert.equal(check([{...sample('W11.text'),probe:'W11.chat'}]).passed,0);
 });

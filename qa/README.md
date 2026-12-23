@@ -1,10 +1,10 @@
-# 1.0.0 回归用例包
+# 1.0.1 回归用例包
 
-先看 [测试报告](../TESTING-1.0.md)。[桌面交互清单](desktop-cases.md) 用于有账号的原生环境。[19 个真实请求用例](cases.json) 用于独立的 Linux CLI。测试不会将聊天记录、令牌或用户配置打进发布包。
+先看 [1.0.1 测试报告](../TESTING-1.0.1.md) 和 [Webview 回归规范](webview-cases.md)。[1.0.0 历史报告](../TESTING-1.0.md) 的真实 CLI 记录仅供参考。[桌面交互清单](desktop-cases.md) 用于有账号的原生环境。[19 个真实请求用例](cases.json) 用于独立的 Linux CLI。测试不会将聊天记录、令牌或用户配置打进发布包。
 
 ## 离线运行
 
-私有 ZIP 解压后包含 YAML 依赖和许可证，使用 Node.js 24，在项目根目录运行下列命令。无需账号、联网或安装 IDE。若使用 GitHub 源码，请先执行 `npm ci`。
+私有 ZIP 解压后包含 YAML 依赖和许可证，使用 Node.js 24，在项目根目录运行下列命令。无需账号、联网或安装 IDE。若使用 GitHub 源码，请先执行 `npm ci` 和 `npm run build`。
 
 ```sh
 node --test "test/*.test.js"
@@ -32,6 +32,19 @@ npm run test:ide
 ```
 
 将 VSIX 安装到独立扩展目录，检查安装后主文件的 SHA-256。检查首启与重启时不调用启用命令。另起测试窗口执行配置回退、恢复、停用保持和可选功能开关。运行器以可信空目录启动，没有真实登录，也无法证明首条消息已使用某一模型。
+
+## 桌面实测材料
+
+执行 `node qa/desktop-probes.cjs` 列出 9 种探针。示例命令如下。
+
+```sh
+node qa/desktop-probes.cjs new text
+node qa/desktop-probes.cjs check "<上一步输出的 root>"
+```
+
+第一条只创建一个干净的临时项目，输出项目路径及提示词。每次复测使用新目录。第二条在运行探针后核对本轮的磁盘结果，不打印文件原文。探针无法证明是否登录、是否自动批准、提问工具是否被调用或回复来自哪个渠道。必须同时核对真实宿主回执和连续画面。MCP 探针使用 `test/fixtures/echo-mcp.cjs`，超时探针需有实际工具事件。脚本不启动 IDE、不改动用户权限和 MCP 配置、不发送消息、不清理证据。
+
+`node qa/check-desktop.cjs <本地匿名摘要文件>` 核对六个环境的验收覆盖，格式见 Webview 回归规范。用 `node scripts/webview-smoke.cjs <本机 Chromium 可执行文件绝对路径>` 回放浏览器场景。源码检出后先运行 `npm ci`。后者只测试合成界面。
 
 ## 真实账号请求
 
