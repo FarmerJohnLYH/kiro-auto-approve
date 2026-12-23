@@ -34,5 +34,4 @@ jobs:
           name: ${{ matrix.os }}-${{ matrix.host }}
           path: |
             host-result.json
-            *.vsix
           if-no-files-found: error

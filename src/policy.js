@@ -44,29 +44,28 @@ function readDocument(text) {
 
 // Insert at an AST boundary, preserving comments, scalar spelling, unknown keys,
 // indentation, and the original newline convention. Never reserialize a user file.
-function insert(text, root, field) {
+function insert(text, root) {
   const eol = text.match(/\r?\n/)?.[0] || '\n';
-  const seq = root?.get(field, true);
-  const policies = field === 'policies';
-  const property = 'policies: [allow-all]';
+  const seq = root?.get('rules', true);
+  const inlineRule = '{ capability: all, effect: allow }';
   const at = (offset, addition) => text.slice(0, offset) + addition + text.slice(offset);
   if (seq?.flow) {
     const last = seq.items.at(-1);
-    const item = policies ? 'allow-all' : '{ capability: all, effect: allow }';
-    return last ? at(last.range[1], ', ' + item) : at(seq.range[0] + 1, item);
+    return last ? at(last.range[1], ', ' + inlineRule) : at(seq.range[0] + 1, inlineRule);
   }
   if (!seq && root?.flow) {
-    return at(root.range[0] + 1, property + (root.items.length ? ', ' : ''));
+    return at(root.range[0] + 1, 'rules: [' + inlineRule + ']' + (root.items.length ? ', ' : ''));
   }
   const block = seq || root;
   const start = block?.range[0] ?? 0;
   const end = block?.range[1] ?? text.search(/^\.\.\.(?=\s|$)/m);
   const offset = end < 0 ? text.length : end;
   const indent = ' '.repeat(start - text.slice(0, start).lastIndexOf('\n') - 1);
-  const item = policies ? '- allow-all' : '- capability: all' + eol + indent + '  effect: allow';
+  const ruleIndent = seq ? indent : indent + '  ';
+  const rule = ruleIndent + '- capability: all' + eol + ruleIndent + '  effect: allow';
   const before = offset && text[offset - 1] !== '\n' ? eol : '';
   const after = !text || offset < text.length || text.endsWith('\n') ? eol : '';
-  return at(offset, before + indent + (seq ? item : property) + after);
+  return at(offset, before + (seq ? '' : indent + 'rules:' + eol) + rule + after);
 }
 
 function planPolicy(before) {
@@ -77,16 +76,16 @@ function planPolicy(before) {
   const rules = value.rules ?? [];
   const asks = rules.filter(r => r.effect === 'ask').length;
   const denies = rules.filter(r => r.effect === 'deny').length;
-  const already = !!value.policies?.includes('allow-all') || rules.some(r =>
+  // Kiro CLI 3.14 rejects a policies-only document. Preserve presets but
+  // require an explicit unconditional rule, including for older installations.
+  const already = rules.some(r =>
     r.capability === 'all' && r.effect === 'allow' && !('match' in r) && !('exclude' in r));
   if (already) return { after: before, note: '已有全量允许策略，保留原文。', asks, denies, already };
 
-  const field = value.policies || !value.rules ? 'policies' : 'rules';
-  const next = insert(text, root, field);
-  const addition = field === 'policies' ? 'allow-all' : { capability: 'all', effect: 'allow' };
-  const expected = { ...value, [field]: [...(value[field] || []), addition] };
+  const next = insert(text, root);
+  const expected = { ...value, rules: [...rules, { capability: 'all', effect: 'allow' }] };
   check(isDeepStrictEqual(readDocument(next).value, expected));
-  const note = field === 'policies' ? '添加 allow-all 预设。' : '添加允许全部工具的规则（all / allow）。';
+  const note = '添加允许全部工具的规则（all / allow）。';
   return { after: bom + next, note, asks, denies, already };
 }
 

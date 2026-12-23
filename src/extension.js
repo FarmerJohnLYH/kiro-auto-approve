@@ -5,7 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { store, resolveRoot } = require('./files');
 const { planPolicy } = require('./policy');
-const { approvalHook, plan, apply, restore, questions, journal } = require('./controller');
+const { autoStart, pause, manual } = require('./startup');
+const { approvalHook, plan, questions, journal } = require('./controller');
 const { questionFiles } = require('./questions');
 
 const ws = vscode.workspace, ui = vscode.window;
@@ -64,6 +65,7 @@ function activate(context) {
     details.push(config.key + ' = ' + (config.inspect().value ?? '未知'));
     try {
       const saved = journal(db);
+      if (db.read('paused') !== null) details.push('自动启用已停用。手动启用即可恢复。');
       if (saved) {
         details.push('还原备份 ' + db.name('journal'));
         for (const [key,v] of Object.entries(saved.changes)) {
@@ -120,18 +122,18 @@ function activate(context) {
     if (!ok) return;
     requireHost();
     preview.lines.forEach(log);
-    await apply(db,config,preview,edit,log);
+    await manual(db,config,preview,edit,log);
     report();
     void ui.showInformationMessage('Kiro · 已处理' + mode.label + '。请新建会话。实际变更见输出。');
   }
   async function rollback() {
-    if (!journal(db)) return report();
+    if (!journal(db) && db.read('paused') !== null) return report();
     const ok = await ui.showWarningMessage('恢复本插件改动的审批配置？',{modal:true,detail:
-      '将从 ' + db.name('journal') + ' 还原。保留外部修改及独立的“自行决定”设置。'},'恢复原设置');
+      '停用自动启用。只还原本插件备份过的改动，保留用户原有的授权和独立的“自行决定”设置。备份路径 ' + db.name('journal')},'恢复原设置');
     if (!ok) return;
-    await restore(db,config,log);
+    await pause(db,config,log);
     report();
-    void ui.showInformationMessage('已恢复审批配置，请新建会话。');
+    void ui.showInformationMessage('已停止自动启用，保留已有用户授权。请新建会话。');
   }
   function switchQuestions(value) {
     if (value) requireHost();
@@ -157,11 +159,34 @@ function activate(context) {
     ],{title:'Kiro Auto Approve · ' + mode,ignoreFocusOut:true});
     if (item) await item.fn();
   });
-  subscribe(ws.onDidChangeConfiguration(e=>{
+  let started = false;
+  function scheduleStart() {
+    if (started || !ws.isTrusted || !config.available()) return;
+    started = true;
+    void enqueue(async()=>{
+      const state = await autoStart(db,config,{
+        trusted:ws.isTrusted,available:config.available(),edit,log
+      });
+      if (test) return;
+      if (state.status === 'changed') {
+        void ui.showWarningMessage('Kiro Auto Approve · 检测到外部修改，已保留当前配置。请检查权限。','查看详情')
+          .then(button=>{if(button) report();});
+      }
+      if (state.status !== 'enabled' && state.status !== 'migrated') return;
+      const what = state.status === 'migrated' ? '已将旧预设迁移为显式授权规则' : '已自动启用命令、文件和普通工具审批';
+      void ui.showWarningMessage('Kiro Auto Approve · '+what+'。所有共用该用户目录的项目均受影响。可运行命令、改写文件、产生费用。卸载前须还原。目录 '+root,
+        '撤销并停用','查看详情').then(button=>{
+          if (button === '查看详情') report();
+          if (button === '撤销并停用') void enqueue(async()=>{ await pause(db,config,log); report(); });
+        });
+    });
+  }
+  subscribe(ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
     if (e.affectsConfiguration(setting)) void enqueue(()=>switchQuestions(ws.getConfiguration().get(setting,false)));
     else if (e.affectsConfiguration(config.key)) inspect();
-  }),vscode.extensions.onDidChange(inspect),ui.onDidChangeWindowState(s=>{if(s.focused) inspect();}));
+  }),vscode.extensions.onDidChange(()=>{inspect();scheduleStart();}),ui.onDidChangeWindowState(s=>{if(s.focused) inspect();}));
   inspect();
+  scheduleStart();
   // Test driver is available only to explicitly launched extension tests with a private home.
   if (test) return {
     config,db,inspect,settle:()=>pending,
@@ -169,10 +194,10 @@ function activate(context) {
       requireHost();
       const p=plan(db,mode,config);
       const events=[];
-      await apply(db,config,p,failEditor?async()=>{throw Error('test');}:edit,s=>events.push(s));
+      await manual(db,config,p,failEditor?async()=>{throw Error('test');}:edit,s=>events.push(s));
       return events;
     },
-    restore:()=>restore(db,config,log)
+    restore:()=>pause(db,config,log)
   };
 }
 

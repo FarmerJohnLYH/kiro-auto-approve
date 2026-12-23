@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
+const assert = require('node:assert/strict');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { join } = path;
 const root = path.resolve(__dirname, '..');
@@ -24,12 +25,33 @@ const temp = fs.realpathSync(fs.mkdtempSync(join(mac ? '/tmp' : managedTemp || o
 const home = join(temp, 'home'), project = join(temp, 'project'), exts = join(temp, 'extensions');
 const profile = join(temp, 'profile'), result = join(temp, 'result.json');
 
+// Use only an isolated, disposable home. Never inherit a real Kiro profile,
+// account variables, agent sockets, or login-shell initialization.
+function privateDir(dir) {
+  const relative = path.relative(temp, dir);
+  assert.ok(relative && !path.isAbsolute(relative) && !relative.split(path.sep).includes('..'));
+  fs.mkdirSync(dir, {recursive:true, mode:0o700});
+  assert.equal(path.relative(dir, fs.realpathSync(dir)), '', 'Test directory is redirected');
+  return dir;
+}
+
 function environment(userHome) {
-  fs.mkdirSync(userHome, {recursive:true});
-  const env = { ...process.env, HOME: userHome, KAA_TEST_HOME: userHome, KIRO_HOME: join(userHome, '.kiro') };
-  if (win) Object.assign(env, { USERPROFILE: userHome, APPDATA: join(userHome, 'Roaming'), LOCALAPPDATA: join(userHome, 'Local') });
-  if (platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME: join(userHome, '.config'), XDG_DATA_HOME: join(userHome, '.local/share'), XDG_CACHE_HOME: join(userHome, '.cache') });
-  for (const name of ['VSCODE_IPC_HOOK_CLI','ELECTRON_RUN_AS_NODE','VSCODE_PORTABLE']) delete env[name];
+  const env = {};
+  for (const key of ['PATH','SHELL','LANG','LC_ALL','LC_CTYPE','TZ','DISPLAY','XAUTHORITY',
+    'SystemRoot','ComSpec','windir','PATHEXT','ProgramFiles','ProgramFiles(x86)','ProgramW6432',
+    'CommonProgramFiles','CommonProgramFiles(x86)','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS',
+    'USERNAME','USER','LOGNAME','COMPUTERNAME','CI','GITHUB_ACTIONS','RUNNER_TRACKING_ID']) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  const folder = sub => privateDir(join(userHome, sub));
+  const scratch = folder('tmp');
+  Object.assign(env, {
+    HOME: privateDir(userHome), USERPROFILE: userHome, KIRO_HOME: folder('.kiro'),
+    KAA_TEST_HOME: userHome, KAA_HOST: host, KAA_ROOT:temp, KAA_PROJECT:project,
+    TMP:scratch, TEMP:scratch, TMPDIR:scratch, AWS_EC2_METADATA_DISABLED:'true'
+  });
+  if (win) Object.assign(env, { APPDATA:folder('Roaming'), LOCALAPPDATA:folder('Local') });
+  if (platform === 'linux') Object.assign(env, { XDG_CONFIG_HOME:folder('.config'), XDG_DATA_HOME:folder('.local/share'), XDG_CACHE_HOME:folder('.cache'), XDG_RUNTIME_DIR:folder('run') });
   return env;
 }
 
@@ -88,6 +110,7 @@ function main() {
   }
 
   const registry = join(temp, 'install-test');
+  seedSettings(profile);
   if (host === 'vscode') {
     if (process.env.KAA_EXTENSIONS) {
       const parent = path.resolve(process.env.KAA_EXTENSIONS);
@@ -112,14 +135,26 @@ function main() {
     console.log(JSON.stringify({target, host, editorVersion, installed:id, activation:'not tested'}));
     return;
   }
-  function runTests(dir, projectRoot, tests, dataDir, marker, userHome) {
+  function seedSettings(dir) {
+    const key = host === 'kiro' ? 'kiroAgent.agentAutonomy' : 'kiroExtension.agentAutonomy';
+    const user = privateDir(join(dir,'User'));
+    fs.writeFileSync(join(user, 'settings.json'),JSON.stringify({
+      [key]:'Supervised', 'extensions.autoUpdate':false, 'extensions.autoCheckUpdates':false
+    }), {flag:'wx'});
+  }
+  function runTests(dir, projectRoot, tests, dataDir, marker, userHome, phase) {
+    for (const location of [dir, dataDir, project, userHome]) privateDir(location);
+    assert.equal(path.dirname(marker),temp);
+    assert.ok(!fs.existsSync(marker));
     const args = ['--user-data-dir=' + dataDir, '--extensions-dir=' + dir, '--extensionDevelopmentPath=' + projectRoot,
       '--extensionTestsPath=' + join(root,'test',tests), '--disable-gpu', '--disable-updates',
       '--disable-telemetry', '--skip-welcome', '--skip-release-notes', '--disable-workspace-trust'];
+    if (!win) args.push('--force-disable-user-env');
     if (mac) args.push('--use-mock-keychain','--disable-keytar');
     if (platform === 'linux') args.push('--no-sandbox','--disable-dev-shm-usage');
     const proc = spawnSync(exe, [...args, project], {
-      env:{...environment(userHome), KAA_RESULT:marker, KAA_REGISTRY:dir}, stdio:'inherit', timeout:mac ? 90000 : 180000, killSignal:'SIGKILL'
+      env:{...environment(userHome), KAA_RESULT:marker, KAA_REGISTRY:dir, KAA_PHASE:phase},
+      stdio:'inherit', timeout:mac ? 90000 : 180000, killSignal:'SIGKILL'
     });
     if (proc.error || proc.status !== 0) {
       const logs = join(dataDir,'logs');
@@ -132,7 +167,7 @@ function main() {
     if (proc.error) throw proc.error;
     if (proc.status !== 0) throw Error(tests + ' exited ' + proc.status);
     const output = JSON.parse(fs.readFileSync(marker,'utf8'));
-    if (output.ok !== true) throw Error('Host assertions incomplete');
+    if (output.ok !== true || output.phase !== phase) throw Error('Host assertions incomplete');
     console.log(tests, JSON.stringify(output));
     return output;
   }
@@ -144,7 +179,17 @@ function main() {
     name:'kaa-test-driver',publisher:'local',version:'0.0.1',engines:pkg.engines,main:'./main.js',activationEvents:['*']
   }));
   fs.writeFileSync(join(driver,'main.js'), 'exports.activate = () => {};');
-  const smoke = runTests(registry, driver, 'installed.cjs', profile, join(temp,'smoke.json'), home);
+  const smoke = runTests(registry, driver, 'installed.cjs', profile, join(temp,'smoke.json'), home, 'first');
+  function snapshot() {
+    return ['settings/permissions.yaml','hooks/kiro-auto-approve.json','kiro-auto-approve/restore-v1.json'].map(rel => {
+      const file = join(home,'.kiro',rel);
+      return {data:fs.readFileSync(file), modified:fs.statSync(file,{bigint:true}).mtimeNs};
+    });
+  }
+  const original = snapshot();
+  const restart = runTests(registry, driver, 'installed.cjs', profile, join(temp,'restart.json'), home, 'restart');
+  assert.deepEqual(snapshot(), original, 'Relaunch rewrote a policy, hook or recovery journal');
+  restart.unchangedFiles = true;
 
   // In the second host only the checkout is under development.
   if (host === 'vscode') {
@@ -152,8 +197,11 @@ function main() {
     if (!item) throw Error('Missing installed Kiro directory');
     fs.cpSync(join(registry,item), join(exts,item), {recursive:true});
   }
-  const outcome = runTests(exts, root, 'ide.cjs', join(temp,'dev-profile'), result, join(temp,'dev-home'));
-  const report = JSON.stringify({target, host, editorVersion, installed:id, smoke, outcome},null,2);
+  const devProfile = join(temp,'dev-profile'), devHome = join(temp,'dev-home');
+  seedSettings(devProfile);
+  const outcome = runTests(exts, root, 'ide.cjs', devProfile, result, devHome, 'regression');
+  const optOut = runTests(exts, root, 'ide.cjs', devProfile, join(temp,'opt-out.json'), devHome, 'opt-out');
+  const report = JSON.stringify({target, host, editorVersion, installed:id, smoke, restart, outcome, optOut},null,2);
   console.log(report);
   if (process.env.GITHUB_ACTIONS === 'true') fs.writeFileSync(join(root, 'host-result.json'), report + '\n');
 }

@@ -21,6 +21,7 @@ const files = {
   hook: ['hooks', 'kiro-auto-approve.json'],
   question: ['hooks', 'kiro-auto-approve-questions.json'],
   steering: ['steering', 'kiro-auto-approve-questions.md'],
+  paused: ['kiro-auto-approve','paused-v1.json'],
   journal: ['kiro-auto-approve', 'restore-v1.json']
 };
 

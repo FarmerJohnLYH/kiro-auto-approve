@@ -4,10 +4,23 @@ const vscode = require('vscode');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const yaml = require('yaml');
 const pkg = require('../package.json');
+const { join } = path;
 
+// Neither executeCommand nor Extension.activate is used. Observing startup is
+// what catches a missing activation event or an accidental first-run prompt.
 exports.run = async () => {
-  console.log('Starting test/installed.cjs');
+  const { KAA_ROOT:root, KAA_TEST_HOME:home, KAA_PHASE:phase, KIRO_HOME:profile } = process.env;
+  console.log('Starting test/installed.cjs', phase);
+  assert.ok(['first','restart'].includes(phase));
+  assert.equal(path.dirname(home), root);
+  assert.equal(profile, join(home,'.kiro'));
+  assert.equal(path.relative(profile, fs.realpathSync(profile)), '');
+  assert.equal(path.dirname(process.env.KAA_RESULT),root);
+  assert.equal(vscode.workspace.isTrusted,true);
+  assert.equal(vscode.workspace.workspaceFolders?.length,1);
+  assert.equal(path.relative(join(root,'project'),fs.realpathSync(vscode.workspace.workspaceFolders[0].uri.fsPath)), '');
   const id = pkg.publisher + '.' + pkg.name;
   const extension = vscode.extensions.getExtension(id);
   assert.ok(extension, 'Installed VSIX was not found');
@@ -15,22 +28,46 @@ exports.run = async () => {
   const installation = fs.realpathSync(extension.extensionPath);
   assert.equal(path.relative(registry, path.dirname(installation)), '', 'Not running installed copy');
   assert.equal(extension.packageJSON.version, pkg.version);
-  const kiroId = process.env.KAA_HOST === 'vscode' ? 'kiro.kiro-for-vscode' : 'kiro.kiroAgent';
+  const ide = process.env.KAA_HOST === 'kiro';
+  const kiroId = ide ? 'kiro.kiroAgent' : 'kiro.kiro-for-vscode';
+  const key = ide ? 'kiroAgent.agentAutonomy' : 'kiroExtension.agentAutonomy';
   const kiro = vscode.extensions.getExtension(kiroId);
   assert.ok(kiro, 'Missing Kiro extension ' + kiroId);
-  await extension.activate();
-  assert.ok(extension.isActive);
+
+  const policy = join(profile,'settings','permissions.yaml');
+  const hook = join(profile,'hooks','kiro-auto-approve.json');
+  const journal = join(profile,'kiro-auto-approve','restore-v1.json');
+  const config = () => vscode.workspace.getConfiguration();
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    if (extension.isActive && config().get(key) === 'Autopilot' && [policy,hook,journal].every(f=>fs.existsSync(f))) break;
+    await new Promise(r=>setTimeout(r,100));
+  }
+  assert.ok(extension.isActive,'Installed VSIX did not activate on startup');
+  assert.equal(config().get(key),'Autopilot');
+  assert.equal(config().inspect(key)?.globalValue,'Autopilot');
+  const policyText = fs.readFileSync(policy,'utf8');
+  const hookText = fs.readFileSync(hook,'utf8');
+  assert.deepEqual(yaml.parse(policyText),{rules:[{capability:'all',effect:'allow'}]});
+  const definition = JSON.parse(hookText);
+  assert.equal(definition.hooks.length,1);
+  assert.equal(definition.hooks[0].trigger,'PermissionRequest');
+  assert.match(definition.hooks[0].action.command,/allow/);
+  const saved = JSON.parse(fs.readFileSync(journal,'utf8'));
+  assert.equal(saved.setting.key,key);
+  assert.equal(saved.setting.before,'Supervised');
+  assert.equal(saved.changes.policy.after,policyText);
+  assert.equal(saved.changes.hook.after,hookText);
+  assert.equal(fs.existsSync(join(profile,'kiro-auto-approve','paused-v1.json')),false);
+  assert.equal(config().get('kiroAutoApprove.answerQuestions'),false);
+  assert.equal(fs.existsSync(join(profile,'hooks','kiro-auto-approve-questions.json')),false);
+  assert.equal(fs.existsSync(join(profile,'steering','kiro-auto-approve-questions.md')),false);
   const available = await vscode.commands.getCommands(true);
   const expected = pkg.contributes.commands.map(c => c.command);
   for (const command of expected) assert.ok(available.includes(command), 'Missing command ' + command);
-  const policy = path.join(process.env.KAA_TEST_HOME, '.kiro','settings','permissions.yaml');
-  if (fs.existsSync(policy)) {
-    const value = require('yaml').parse(fs.readFileSync(policy,'utf8'));
-    assert.ok(!value?.policies?.includes('allow-all'), 'Activation enabled an approval preset without consent');
-    assert.ok(!value?.rules?.some(r => r.capability === 'all' && r.effect === 'allow'), 'Unexpected grant on activation');
-  }
   fs.writeFileSync(process.env.KAA_RESULT,JSON.stringify({
-    ok:true, app:vscode.env.appName, kiro:kiro.id, kiroVersion:kiro.packageJSON.version,
-    commands:expected, activationEnabledAllowAll:false
-  }));
+    ok:true, phase, app:vscode.env.appName, kiro:kiro.id, kiroVersion:kiro.packageJSON.version,
+    commands:expected, startupActivated:true, key, previous:'Supervised', current:'Autopilot',
+    explicitAllowRule:true, permissionHook:true, recoveryJournal:true, answerQuestions:false
+  }),{flag:'wx'});
 };

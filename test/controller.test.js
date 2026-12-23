@@ -13,7 +13,7 @@ const { questionFiles } = require('../src/questions');
 const ide = 'kiroAgent.agentAutonomy';
 const vs = 'kiroExtension.agentAutonomy';
 const original = '\uFEFF# 权限\r\nrules:\r\n  - {capability: shell, effect: ask}\r\n  - {capability: mcp, effect: deny}\r\n';
-const allow = 'policies: [allow-all]\n';
+const allow = 'rules:\n  - capability: all\n    effect: allow\n';
 
 function fixture(t, key = ide, global) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kiro 回归 '));
