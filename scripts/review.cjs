@@ -21,7 +21,7 @@ fs.writeFileSync(p('driver/package.json'),JSON.stringify({name:'native-settings-
 fs.writeFileSync(p('driver/main.js'),`
 const vscode=require('vscode');
 exports.activate=async()=>{
-  const action=vscode.commands.executeCommand;
+  const action=(...args)=>vscode.commands.executeCommand(...args);
   await new Promise(r=>setTimeout(r,2200));
   await action('workbench.action.closeSidebar').catch(()=>{});
   await action('workbench.action.closeAuxiliaryBar').catch(()=>{});
@@ -33,10 +33,24 @@ exports.activate=async()=>{
  try {
   const target=await browser.waitForTarget(t=>t.type()==='page'&&t.url().startsWith('vscode-file:')&&t.url().includes('workbench'),{timeout:60000});
   const page=await target.page();
-  await page.setViewport({width:1140,height:1390,deviceScaleFactor:1.6});
-  await page.waitForSelector('[data-key^="kiroAutoApprove."]',{timeout:25000}).catch(()=>{});
+  await page.setViewport({width:1040,height:1420,deviceScaleFactor:1.6});
+  await delay(6600);
+  const key=async k=>{await page.keyboard.down('Control');await page.keyboard.press(k);await page.keyboard.up('Control');};
+  await page.bringToFront();
+  await page.screenshot({path:'review/'+host+'-initial.png'});
+  if(!await page.$('.settings-editor')) {
+    await key('Comma');
+    await delay(2000);
+  }
+  if (await page.$('.settings-editor')){
+    await key('f');await delay(400);
+    await key('a');await page.keyboard.insertText('@ext:YuanhaoLiu.kiro-auto-approve');
+    await delay(2000);
+  }
+  console.log(await page.evaluate(()=>document.body.innerText.slice(0,1600)));
+  await page.screenshot({path:'review/'+host+'-search.png'});
   await delay(2600);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
   await page.mouse.move(2,2);
   await delay(700);
   await page.screenshot({path:'review/'+host+'-full.png'});
