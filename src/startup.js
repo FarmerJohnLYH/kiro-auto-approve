@@ -1,13 +1,13 @@
 'use strict';
 
-const { plan, apply, restore, journal } = require('./controller');
+const { plan, apply, restore, journal, encodeJournal, approvalHook } = require('./controller');
 const { planPolicy } = require('./policy');
 const { writeWithRetry } = require('./files');
 
 async function pause(db,config,log) {
   // Persist the opt-out before restore, including when an editor still has a dirty buffer.
   if (db.read('paused') === null) await writeWithRetry(db,'paused',null,'{"paused":true}\n');
-  await restore(db,config,log);
+  await restore(db,config,log,{deferOther:true});
   log('已停止安装后自动启用。重新打开窗口仍会保持停用。');
 }
 
@@ -24,9 +24,7 @@ async function upgradePolicy(db,saved,log) {
   if (!old || !old.after.includes('allow-all') || planPolicy(old.after).already) return false;
   const after = planPolicy(old.before).after;
   if (after === old.after) return false;
-  const raw = JSON.stringify({
-    version:1, setting:saved.setting, changes:{...saved.changes,policy:{before:old.before,after}}
-  });
+  const raw = encodeJournal({...saved,changes:{...saved.changes,policy:{before:old.before,after}}});
   db.expect('policy',old.after);
   await writeWithRetry(db,'journal',saved.raw,raw);
   try {
@@ -39,11 +37,64 @@ async function upgradePolicy(db,saved,log) {
   return true;
 }
 
+// A shared Kiro profile can be opened by both desktop hosts. They share
+// permission files but own distinct settings, each with its own undo target.
+async function joinHost(db,config,saved,log) {
+  const {key} = config;
+  const old = config.inspect();
+  const known = Object.hasOwn(saved.settings,key);
+  if (known) {
+    if (old.value !== 'Autopilot' || (saved.settings[key] && old.global !== 'Autopilot')) {
+      log('保留外部修改的 ' + key + '，未重新启用。');
+      return {status:'changed'};
+    }
+    return {status:'active'};
+  }
+  if (!['Supervised','Autopilot'].includes(old.value)) return {status:'changed'};
+  // A v0.1 record with no owner cannot distinguish user opt-out from a new host.
+  if (!Object.keys(saved.settings).length && old.value === 'Supervised') {
+    log('旧备份未记录原宿主，已保留 ' + key);
+    return {status:'changed'};
+  }
+  const setting = old.value === 'Autopilot' ? null : {key,before:old.global ?? null};
+  const raw = encodeJournal({...saved,settings:{...saved.settings,[key]:setting}});
+  db.expect('paused',null);
+  await writeWithRetry(db,'journal',saved.raw,raw);
+  if (!setting) return {status:'active'};
+  let attempted = false;
+  try {
+    db.expect('paused',null);
+    db.expect('journal',raw);
+    const current = config.inspect();
+    if (current.value !== old.value || current.global !== old.global) throw Error('宿主配置已变动 ' + key);
+    attempted = true;
+    await config.update('Autopilot');
+    const next = config.inspect();
+    if (next.value !== 'Autopilot' || next.global !== 'Autopilot') throw Error(key + ' 未生效。');
+    db.expect('paused',null);
+    db.expect('journal',raw);
+    log('共享已有权限文件，已设置 ' + key + ' → Autopilot');
+    return {status:'enabled'};
+  } catch (error) {
+    // Roll back only this host. Never undo another IDE's shared files.
+    if (attempted && config.inspect().global === 'Autopilot') await config.update(old.global);
+    if (db.read('journal') === raw && (!attempted || config.inspect().global === old.global)) {
+      await writeWithRetry(db,'journal',raw,saved.raw);
+    }
+    throw error;
+  }
+}
+
 async function autoStart(db,config,{trusted,available,edit,log}) {
   if (!trusted) return {status:'untrusted'};
   if (!available) return {status:'missing'};
-  if (db.read('paused') !== null) return {status:'paused'};
   const saved = journal(db);
+  if (db.read('paused') !== null) {
+    if (saved?.settings[config.key]) {
+      await restore(db,config,log,{deferOther:true,settingsOnly:true});
+    }
+    return {status:'paused'};
+  }
   if (saved) {
     for (const [key,row] of Object.entries(saved.changes)) {
       if (db.read(key) !== row.after) {
@@ -51,8 +102,16 @@ async function autoStart(db,config,{trusted,available,edit,log}) {
         return {status:'changed'};
       }
     }
-    if (await upgradePolicy(db,saved,log)) return {status:'migrated'};
-    return {status:'active'};
+    const migrated = await upgradePolicy(db,saved,log);
+    const snapshot = migrated ? journal(db) : saved;
+    // Changes to previously equivalent, user-owned files also count as drift.
+    if (snapshot.mode && ((snapshot.mode !== 'hook' && !planPolicy(db.read('policy')).already) ||
+        (snapshot.mode !== 'policy' && db.read('hook') !== approvalHook()))) {
+      log('保留已变更的授权规则或审批 Hook。');
+      return {status:'changed'};
+    }
+    const state = await joinHost(db,config,snapshot,log);
+    return migrated && state.status !== 'changed' ? {status:'migrated'} : state;
   }
   const preview = plan(db,'both',config);
   if (!preview.setting && !Object.keys(preview.changes).length) return {status:'preexisting'};
@@ -60,7 +119,7 @@ async function autoStart(db,config,{trusted,available,edit,log}) {
   db.expect('paused',null);
   await apply(db,config,preview,edit,log);
   if (db.read('paused') !== null) {
-    await restore(db,config,log);
+    await restore(db,config,log,{deferOther:true});
     return {status:'paused'};
   }
   return {status:'enabled'};

@@ -65,7 +65,15 @@ function activate(context) {
     details.push(config.key + ' = ' + (config.inspect().value ?? '未知'));
     try {
       const saved = journal(db);
-      if (db.read('paused') !== null) details.push('自动启用已停用。手动启用即可恢复。');
+      if (db.read('paused') !== null) {
+        details.push('自动启用已停用。');
+        const pending = Object.values(saved?.settings || {}).filter(Boolean);
+        if (pending.length || Object.keys(saved?.changes || {}).length) {
+          issue = true;
+          details.push('仍有设置待恢复。请在原宿主中检查变更记录。');
+          for (const row of pending) details.push('待恢复 ' + row.key);
+        }
+      }
       if (saved) {
         details.push('还原备份 ' + db.name('journal'));
         for (const [key,v] of Object.entries(saved.changes)) {
@@ -133,7 +141,12 @@ function activate(context) {
     if (!ok) return;
     await pause(db,config,log);
     report();
-    void ui.showInformationMessage('已停止自动启用，保留已有用户授权。请新建会话。');
+    const remaining = Object.values(journal(db)?.settings || {}).filter(Boolean);
+    if (remaining.length) {
+      void ui.showWarningMessage('已停用。请在卸载前重启另一宿主以恢复 ' + remaining.map(x=>x.key).join('、'));
+    } else {
+      void ui.showInformationMessage('已停止自动启用，保留已有用户授权。请新建会话。');
+    }
   }
   function switchQuestions(value) {
     if (value) requireHost();

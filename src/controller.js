@@ -36,60 +36,91 @@ function plan(db, mode, config) {
       ' PermissionRequest → allow，可代答普通 ask。');
     if (before === null) changes.hook = {before, after};
   }
-  return {changes, setting, lines, old};
+  return {changes, setting, lines, old, mode};
+}
+
+const hosts = ['kiroAgent.agentAutonomy','kiroExtension.agentAutonomy'];
+const validSetting = row => row && hosts.includes(row.key) &&
+  [null,'Supervised','Autopilot'].includes(row.before);
+
+// A null host entry means that its original Autopilot was never ours to restore.
+function encodeJournal({changes,settings,mode}) {
+  const setting = Object.values(settings).find(Boolean) || null;
+  return JSON.stringify({version:1,changes,setting,settings,mode});
 }
 
 function journal(db) {
   const raw = db.read('journal');
   if (raw === null) return null;
   const value = JSON.parse(raw);
-  if (value?.version !== 1 || !value.changes || typeof value.changes !== 'object' ||
-      (value.setting && (!['kiroAgent.agentAutonomy','kiroExtension.agentAutonomy'].includes(value.setting.key) ||
-      ![null,'Supervised','Autopilot'].includes(value.setting.before)))) throw Error('备份格式无效');
+  if (value?.version !== 1 || !value.changes || typeof value.changes !== 'object' || Array.isArray(value.changes) ||
+      (value.mode !== undefined && !['both','policy','hook'].includes(value.mode)) ||
+      (value.setting != null && !validSetting(value.setting))) throw Error('备份格式无效');
+  const settings = value.settings ?? (value.setting ? {[value.setting.key]:value.setting} : {});
+  if (typeof settings !== 'object' || Array.isArray(settings)) throw Error('宿主备份格式无效');
+  for (const [key,row] of Object.entries(settings)) {
+    if (!hosts.includes(key) || (row !== null && (!validSetting(row) || row.key !== key))) throw Error('宿主备份格式无效');
+  }
+  if (value.setting && settings[value.setting.key]?.before !== value.setting.before) throw Error('宿主备份不一致');
   for (const [k,v] of Object.entries(value.changes)) {
     if (!['hook','policy'].includes(k) || !v || (v.before !== null && typeof v.before !== 'string') ||
         typeof v.after !== 'string' || (k === 'hook' && v.before !== null)) throw Error('备份记录异常');
   }
-  return {raw, ...value};
+  return {...value,raw,settings};
 }
 
-async function restore(db, config, log) {
+async function restore(db, config, log, {deferOther=false,settingsOnly=false} = {}) {
   const saved = journal(db);
   if (!saved) return log('没有需要恢复的自动批准变更。');
   const problems = [];
-  for (const key of ['hook','policy']) {
+  const changes = {...saved.changes};
+  const settings = Object.fromEntries(Object.entries(saved.settings).filter(([,row])=>row));
+  for (const key of settingsOnly ? [] : ['hook','policy']) {
     const savedFile = saved.changes[key];
     if (!savedFile) continue;
     try {
       const {before, after} = savedFile;
       if (db.read(key) !== before) await writeWithRetry(db, key, after, before);
+      delete changes[key];
       log('已恢复 ' + db.name(key));
     } catch (e) { problems.push(e.message); }
   }
-  if (saved.setting) {
+  if (settings[config.key]) {
     try {
-      const {key, before} = saved.setting;
-      if (key !== config.key) throw Error('请在原来的 IDE 恢复 ' + key);
+      const {key, before} = settings[config.key];
       const current = config.inspect().global ?? null;
       if (current !== before) {
         if (current !== 'Autopilot') throw Error('设置已由外部修改，保留 ' + key);
         await config.update(before ?? undefined);
         if ((config.inspect().global ?? null) !== before) throw Error('无法验证 ' + key);
       }
+      delete settings[key];
       log('已恢复 ' + key + ' → ' + (before ?? '原默认值'));
     } catch (e) { problems.push(e.message); }
   }
+  for (const key of Object.keys(settings)) {
+    if (key === config.key) continue;
+    if (deferOther) log('等待原来的 IDE 下次启动时恢复 ' + key);
+    else problems.push('请在原来的 IDE 恢复 ' + key);
+  }
+  // Once paused, retain only unresolved changes. The next host must not
+  // re-apply a restore to files the user has since edited independently.
+  if (!problems.length || deferOther) {
+    const remaining = Object.keys(settings).length || Object.keys(changes).length;
+    const raw = remaining ? encodeJournal({changes,settings,mode:saved.mode}) : null;
+    if (raw !== saved.raw) await writeWithRetry(db, 'journal', saved.raw, raw);
+  }
   if (problems.length) throw Error(problems.join('\n') + '\n保留恢复记录 ' + db.name('journal'));
-  await writeWithRetry(db, 'journal', saved.raw, null);
 }
 
 async function apply(db, config, preview, edit, log) {
-  const {changes, setting, old} = preview;
-  if (!setting && !Object.keys(changes).length) return log('已经配置，无需改动。');
+  const {changes, setting, old, mode} = preview;
+  // Persist the chosen narrow mode even if every requested file already exists.
+  if (!setting && !Object.keys(changes).length && mode === 'both') return log('已经配置，无需改动。');
   for (const [key,row] of Object.entries(changes)) db.expect(key,row.before);
   const current = config.inspect();
   if (current.value !== old.value || current.global !== old.global) throw Error('审批设置已变动，请重新预览。');
-  await writeWithRetry(db, 'journal',null,JSON.stringify({version:1,changes,setting}));
+  await writeWithRetry(db, 'journal',null,encodeJournal({changes,settings:{[config.key]:setting},mode}));
   log('还原备份 ' + db.name('journal'));
   try {
     if (setting) {
@@ -140,4 +171,4 @@ function questions(db, enabled, log) {
   if (conflicts.length) throw Error('下列文件有外部修改，仍可能生效，请核对 ' + conflicts.join('、'));
 }
 
-module.exports = { approvalHook, plan, journal, apply, restore, questions };
+module.exports = { approvalHook, plan, journal, apply, restore, questions, encodeJournal };

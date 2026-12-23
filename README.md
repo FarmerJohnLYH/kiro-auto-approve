@@ -45,16 +45,18 @@
 | --- | --- |
 | `K/settings/permissions.yaml` | 在 `rules` 数组增加 `capability: all` 和 `effect: allow`。保留已有规则、注释、BOM 和换行 |
 | `K/hooks/kiro-auto-approve.json` | 双通道与仅审批 Hook 模式使用。为普通 PermissionRequest 输出固定的 allow 决策，不把事件参数拼入命令 |
-| `K/kiro-auto-approve/restore-v1.json` | 仅在本插件需要改变审批配置时生成。包含原文、预期写入内容及需要还原的 IDE 设置，请勿公开 |
+| `K/kiro-auto-approve/restore-v1.json` | 记录变更前后内容、所选通道和两种宿主各自的还原目标。手动选择单一通道时也会记录，防止重启后扩大授权。请勿公开 |
 | `K/hooks/kiro-auto-approve-questions.json` | 仅在“自行决定”开启时写入，匹配 `user_input`、`get_user_input`、`getUserInput` 三个完整工具名 |
 | `K/steering/kiro-auto-approve-questions.md` | 仅在“自行决定”开启时写入，向后续对话补充普通技术选择的默认答复 |
 
 - **自行决定** 是独立的机器级开关，默认关闭。它通过 Steering 提供偏好，再由 PreToolUse 阻止匹配的提问调用，将“自行决定”作为反馈交给模型。Kiro 可能显示 Hook 拦截记录。若版本直接展示交互卡片、跳过工具钩子或模型仍需关键信息，仍可能停下。不会冒充用户发出聊天消息。
 - **改动记录** 在“输出 → Kiro Auto Approve”中显示本次窗口内的操作、路径和回读结果。状态栏表示磁盘配置，不代表已经验证了某个模型请求。已静默通过的全部操作不会被记录。插件本身不发送遥测。
-- **还原** 请回到启用时的 IDE 和配置文件执行“停用并恢复原设置”。只撤销本插件增加的部分，保留原有授权。停用会记录到 `K/kiro-auto-approve/paused-v1.json`，防止下次启动重新开启。需要切换模式时，先停用，再从状态栏手动启用所需模式。独立提问功能需在设置中另行关闭。共享目录时，其他 IDE 也会受到影响。
+- **还原** 请回到启用时的 IDE 和配置文件执行“停用并恢复原设置”。只撤销本插件增加的部分，保留原有授权。停用会记录到 `K/kiro-auto-approve/paused-v1.json`，防止下次启动重新开启。需要切换模式时，先停用，再从状态栏手动启用所需模式。独立提问功能需在设置中另行关闭。共享目录时，先恢复公共文件和当前宿主的设置。另一 IDE 的设置会在它下次加载插件时还原，卸载前请在两个宿主中都检查恢复结果。
 - **冲突** 若存在未保存编辑、同名自定义 Hook、非标准 YAML、部分链接文件，或审批配置已被外部改写，插件会停止相关写入并指出冲突。若还原失败，请先比较备份的 `before`、`after` 和当前内容，保留你自己的修改。不要直接删除唯一备份。若窗口已关闭，可重新安装同一版本再操作。
 
 ## 开发与测试
+
+[1.0.0 回归测试报告](https://github.com/FarmerJohnLYH/kiro-auto-approve/blob/main/TESTING-1.0.md) · [回归用例包](https://github.com/FarmerJohnLYH/kiro-auto-approve/tree/main/qa)
 
 [历史版本 0.1.0 测试记录](https://github.com/FarmerJohnLYH/kiro-auto-approve/blob/main/TESTING.md) · 该历史记录仅描述旧版宿主测试。
 

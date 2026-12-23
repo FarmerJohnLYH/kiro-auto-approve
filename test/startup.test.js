@@ -175,3 +175,104 @@ test('Equivalent pre-existing settings are left unowned and survive pause', asyn
   assert.equal(db.read('hook'), approvalHook());
   assert.deepEqual(updates, []);
 });
+
+const vsKey = 'kiroExtension.agentAutonomy';
+function otherHost(config, global) {
+  return { ...config, key:vsKey, global, async update(value) { this.global=value; } };
+}
+
+for (const pauseFrom of ['first','second']) {
+  test('Shared files, independent settings and deferred undo when pausing from ' + pauseFrom, async t => {
+    const { db, config, start, log } = setup(t);
+    const vs = otherHost(config,undefined);
+    await start();
+    const files = journal(db).changes;
+    assert.equal((await start({})).status,'active');
+    const resume = host => autoStart(db, host, { trusted:true,available:true,log });
+    assert.equal((await resume(vs)).status,'enabled');
+    assert.equal(vs.global,'Autopilot');
+    const saved = journal(db);
+    assert.deepEqual(saved.changes,files);
+    assert.equal(saved.settings[vs.key].before,null);
+    assert.equal(saved.settings[config.key].before,'Supervised');
+    const [current, pending] = pauseFrom === 'first' ? [config,vs] : [vs,config];
+    await pause(db,current,log);
+    assert.equal(current.inspect().value,'Supervised');
+    assert.equal(pending.global,'Autopilot');
+    assert.equal(db.read('policy'),null);
+    assert.equal(db.read('hook'),null);
+    assert.deepEqual(Object.keys(journal(db).settings),[pending.key]);
+    assert.deepEqual(journal(db).changes,{});
+    db.write('policy',null,'# my new policy');
+    assert.equal((await resume(pending)).status,'paused');
+    assert.equal(db.read('policy'),'# my new policy');
+    assert.equal(vs.global,undefined);
+    assert.equal(config.global,'Supervised');
+    assert.equal(db.read('journal'),null);
+    assert.equal((await resume(current)).status,'paused');
+  });
+}
+
+for (const mode of ['policy','hook']) {
+  test('Preexisting ' + mode + ' only remains narrow after restart and secondary host activation', async t => {
+    const {db,config,start,log} = setup(t);
+    config.global='Autopilot';
+    const original = mode === 'policy' ? grant : approvalHook();
+    const other = mode === 'policy' ? 'hook' : 'policy';
+    db.write(mode,null,original);
+    await pause(db,config,log);
+    await manual(db,config,plan(db,mode,config),undefined,log);
+    assert.equal(journal(db).mode,mode);
+    assert.deepEqual(journal(db).changes,{});
+    assert.equal((await start()).status,'active');
+    const vs = otherHost(config,'Supervised');
+    assert.equal((await autoStart(db,vs,{trusted:true,available:true,log})).status,'enabled');
+    assert.equal(db.read(other),null);
+    await pause(db,vs,log);
+    assert.equal(db.read(mode),original);
+    assert.equal(db.read('journal'),null);
+    assert.equal(config.global,'Autopilot');
+  });
+}
+
+test('Host setting drift is preserved and reported, including unowned Autopilot', async t => {
+  for (const previous of ['Supervised','Autopilot']) {
+    const {start,config,db,updates} = setup(t);
+    config.global=previous;
+    await start();
+    const original=db.read('journal');
+    config.global='Supervised';
+    assert.equal((await start()).status,'changed');
+    assert.equal(db.read('journal'),original);
+    assert.equal(config.global,'Supervised');
+    assert.equal(updates.length,previous === 'Supervised' ? 1 : 0);
+  }
+});
+
+test('Legacy owner survives migration and a second IDE refusing the setting update', async t => {
+  const {db,config,start,log} = setup(t);
+  config.global='Autopilot';
+  db.write('policy',null,legacy);
+  db.write('journal',null,JSON.stringify({version:1,setting:{key:config.key,before:'Supervised'},
+    changes:{policy:{before:null,after:legacy}}}));
+  assert.equal((await start()).status,'migrated');
+  const snapshot = db.read('journal');
+  const vs=otherHost(config,'Supervised');
+  vs.update=async()=>{throw Error('blocked')};
+  await assert.rejects(autoStart(db,vs,{trusted:true,available:true,log}),/blocked/);
+  assert.equal(db.read('journal'),snapshot);
+  assert.equal(db.read('policy'),grant);
+  assert.equal(journal(db).setting.key,config.key);
+});
+
+test('Changed setting in a pending IDE is never overwritten after another IDE pauses', async t => {
+  const {db,config,start,log} = setup(t);
+  await start();
+  const vs=otherHost(config,'Supervised');
+  await autoStart(db,vs,{trusted:true,available:true,log});
+  await pause(db,vs,log);
+  config.global=undefined;
+  await assert.rejects(start(),/外部修改/);
+  assert.equal(config.global,undefined);
+  assert.ok(journal(db).settings[config.key]);
+});
