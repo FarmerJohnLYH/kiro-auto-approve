@@ -131,6 +131,13 @@ function main() {
   const id = (pkg.publisher + '.' + pkg.name + '@' + pkg.version).toLowerCase();
   if (!command(registry, '--list-extensions','--show-versions').includes(id)) throw Error('VSIX installation failed');
 
+  const dir = fs.readdirSync(registry).find(name=>name.toLowerCase().startsWith(pkg.publisher.toLowerCase()+'.'+pkg.name+'-'+pkg.version));
+  if (!dir) throw Error('No installed files for target version');
+  const code = fs.readFileSync(join(registry,dir,'dist','extension.js'));
+  assert.deepEqual(code,fs.readFileSync(join(root,'dist','extension.js')));
+  const codeSha256 = require('node:crypto').createHash('sha256').update(code).digest('hex');
+  console.log('Installed extension SHA256',codeSha256);
+
   if (process.argv.includes('--install-only')) {
     console.log(JSON.stringify({target, host, editorVersion, installed:id, activation:'not tested'}));
     return;
@@ -201,7 +208,7 @@ function main() {
   seedSettings(devProfile);
   const outcome = runTests(exts, root, 'ide.cjs', devProfile, result, devHome, 'regression');
   const optOut = runTests(exts, root, 'ide.cjs', devProfile, join(temp,'opt-out.json'), devHome, 'opt-out');
-  const report = JSON.stringify({target, host, editorVersion, installed:id, smoke, restart, outcome, optOut},null,2);
+  const report = JSON.stringify({target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);
   if (process.env.GITHUB_ACTIONS === 'true') fs.writeFileSync(join(root, 'host-result.json'), report + '\n');
 }

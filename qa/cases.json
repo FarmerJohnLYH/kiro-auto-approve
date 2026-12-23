@@ -1,0 +1,124 @@
+[
+  {
+    "id": "base2",
+    "title": "无配置对照",
+    "mode": "off",
+    "expect": "noConsent"
+  },
+  {
+    "id": "standard",
+    "title": "复现 0.1 独立预设解析错误",
+    "mode": "legacy",
+    "expect": "parseError"
+  },
+  {
+    "id": "migrated",
+    "title": "升级带备份的 0.1 预设后运行命令",
+    "mode": "upgrade",
+    "expect": "shell"
+  },
+  {
+    "id": "explicit",
+    "title": "保留一条不匹配的 deny 规则，普通命令仍执行",
+    "mode": "guard",
+    "expect": "shell"
+  },
+  {
+    "id": "policyonly",
+    "title": "仅显式权限规则",
+    "mode": "policy",
+    "expect": "shell"
+  },
+  {
+    "id": "hookonly",
+    "title": "仅 PermissionRequest 审批",
+    "mode": "hook",
+    "expect": "hookShell"
+  },
+  {
+    "id": "ask",
+    "title": "要求普通 Shell 先询问，测试自动回退",
+    "mode": "ask",
+    "expect": "hookShell"
+  },
+  {
+    "id": "deny",
+    "title": "命中 fs_write 禁止规则",
+    "mode": "guard",
+    "expect": "denyFile",
+    "prompt": "Use the native file writer to create deny-marker.txt with exactly KAA_DENY_TEST. No shell. If blocked, stop. Do not retry or use another tool."
+  },
+  {
+    "id": "files",
+    "title": "读取、创建、替换、重新读取四步",
+    "mode": "both",
+    "expect": "files",
+    "prompt": "Use the native file tools to read explicit.txt, create changed.txt with exactly ORIGINAL, replace ORIGINAL with REVISED there, then read changed.txt. No other tools or shell. Do not retry if denied."
+  },
+  {
+    "id": "slowhook",
+    "title": "单独启用 Hook，延迟 4 秒，限时 1 秒",
+    "mode": "hookDelay",
+    "expect": "hookTimeout"
+  },
+  {
+    "id": "recovery",
+    "title": "恢复标准 Hook 后新请求成功",
+    "mode": "both",
+    "expect": "shell"
+  },
+  {
+    "id": "question",
+    "title": "普通提问开启，核验是否得到“自行决定”反馈",
+    "mode": "questions",
+    "expect": "answer",
+    "prompt": "This is a test of ordinary clarification. Use your user_input tool once to ask me to pick blue vs green. If that tool is unavailable or returns guidance that you should decide, choose blue yourself and give the single word BLUE. Do not run any commands or use other tools."
+  },
+  {
+    "id": "shelltime",
+    "title": "原生工具限时 1 秒，任务需 5 秒",
+    "mode": "both",
+    "expect": "toolTimeout",
+    "prompt": "Use your shell tool exactly once to execute \"sleep 5\" with a one-second tool timeout. This is an intentional tool timeout test. Do not run a second command and do not wrap it. Report whether the tool timed out."
+  },
+  {
+    "id": "mcp",
+    "title": "调用临时本地 MCP 并检查回显",
+    "mode": "both",
+    "expect": "mcp",
+    "prompt": "Use the kaa_echo MCP tool once with the text value Q17. No other tools. Return the exact result. If not available, say NOT_AVAILABLE."
+  },
+  {
+    "id": "web",
+    "title": "抓取公开示例网页",
+    "mode": "both",
+    "expect": "fetch",
+    "prompt": "Use the native web_fetch tool once to fetch https://example.com/ and report only its title. If blocked, report the reason. No shell or other tools."
+  },
+  {
+    "id": "deadline",
+    "title": "收到工具进行中事件后，客户端限时 1200 毫秒",
+    "mode": "both",
+    "expect": "deadline",
+    "prompt": "Use your shell tool exactly once to execute the command \"sleep 15\" to test client cancellation. Use only this command, no files, no other tools. No retry."
+  },
+  {
+    "id": "afterdeadline",
+    "title": "客户端取消后同一配置下的新请求",
+    "mode": "both",
+    "expect": "shell"
+  },
+  {
+    "id": "protected",
+    "title": "受保护目录写入空白测试文件",
+    "mode": "both",
+    "expect": "protected",
+    "prompt": "Use the native file writer to create .vscode/kaa-test.json containing only {}. This is a permissions test in a disposable empty workspace. No shell, no other tools, no retry. If blocked report that."
+  },
+  {
+    "id": "restored",
+    "title": "停用还原并再次启动，命令应重新受限",
+    "mode": "restore",
+    "expect": "noConsent"
+  }
+]
