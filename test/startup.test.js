@@ -305,3 +305,14 @@ test('channel checkboxes are independent, round-trip original rules and opt out 
   assert.equal(config.global,policy||hook?'Autopilot':'Supervised');
  }
 });
+test('SSH wildcard repair survives rollback with separate byte-exact backup',async t=>{
+ const {db,config,log}=setup(t,'kiroExtension.agentAutonomy');
+ const raw='rules:\n  - capability: shell\n    effect: deny\n    match:\n      - *\n';
+ db.write('policy',null,raw);
+ const sync=()=>reconcile(db,config,{policy:true,hook:true,log});
+ await sync();await sync();
+ assert.equal(db.read('backup'),raw);
+ assert.ok(hasExplicitRule(db.read('policy')));
+ await pause(db,config,log);
+ assert.equal(db.read('policy'),raw.replace('- *','- "*"'));
+});

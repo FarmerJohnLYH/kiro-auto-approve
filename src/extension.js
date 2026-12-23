@@ -250,6 +250,20 @@ function activate(context) {
       await vscode.commands.executeCommand(action,context.extension.id);
     });
   }
+  run('repairPermissions',async()=>{
+    const {scan,repair}=require('./health');
+    const rows=scan(root,(ws.workspaceFolders||[]).map(f=>f.uri.fsPath),dirty);
+    output.show(true);
+    if(!rows.length)log('当前用户和工作区未发现权限文件。请检查 Kiro 的 Permission Policy Status 中的来源。');
+    for(const item of rows) {
+      log(item.file+' · '+(item.error || (item.after?'可修复格式':'本地结构检查通过')));
+      if(item.after && await ui.showWarningMessage('备份并修复权限文件？',{modal:true,
+        detail:item.file+'\n为裸星号补引号、补齐空规则列表、规范列表格式或移除 JSON BOM。保留已有规则，修复后这些规则可能重新生效。'},'修复')==='修复') {
+        log('已修复，原文件备份 '+await repair(item));
+      }
+    }
+    log('请重载窗口并查看 Kiro 的 Permission Policy Status。若仍报错，请核对其中的来源和错误原因。');
+  });
   run('uninstall',uninstall);
   run('enable',enable);
   run('restore',rollback);

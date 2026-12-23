@@ -101,3 +101,15 @@ test('pre-uninstall rollback uses active editor and preserves skipped items acro
  assert.ok(db.read('question'));
  assert.equal(db.read('selection'),null);
 });
+test('post-uninstall keeps wildcard syntax fix but removes managed all/allow',async t=>{
+  const {root,db}=await lab(t);
+  const raw='rules:\n  - capability: shell\n    effect: ask\n    match:\n      - *\n';
+  db.write('policy',db.read('policy'),raw);
+  const config={key:'kiroExtension.agentAutonomy',inspect:()=>({value:'Autopilot',global:'Autopilot'})};
+  await require('../src/channels').reconcile(db,config,{policy:true,hook:true,log:silent});
+  assert.equal(db.read('backup'),raw);
+  assert.match(db.read('policy'),/capability: all/);
+  await cleanup(root);
+  assert.equal(db.read('policy'),raw.replace('- *','- "*"'));
+  assert.equal(db.read('backup'),raw);
+});

@@ -4,6 +4,12 @@
 
 为 Kiro IDE 和安装了 Kiro for VS Code 的桌面版 VS Code 提供可撤销的用户级自动批准。面向 Windows、Linux、macOS。与 Kiro、AWS、Microsoft 无隶属关系。
 
+## Permissions: Failed
+
+如果提示 `Alias cannot be an empty string`，请检查所指行。YAML 的通配符应写成 `- "*"`。启用 Permission 时，插件会在用户权限文件中识别 `match` 和 `exclude` 列表的裸星号，先把原文保存到同目录的 `permissions.<随机 ID>.bak`，再补引号。卸载保留语法修复和备份。原文件可能包含敏感路径，请妥善保管。
+
+在报错的窗口运行 **Kiro Auto Approve: 检查并修复权限文件 / Repair Permissions** 可检查用户和当前工作区权限文件，按提示处理。遇到未知字段、重复键或其他不确定内容时请按提示手动核对。重载窗口后以 Kiro 自身权限状态为准。修复语法会让原有规则重新生效。
+
 ## 免责声明与风险
 
 **在可信窗口安装本插件后，无需额外点击。首次加载时，Kiro 可以在无人复核的情况下运行命令、覆盖或删除文件、读取工作区外的数据、调用第三方 MCP 服务、联网并产生费用。** 不可信的仓库、网页内容或工具返回值可能诱导代理执行非预期操作。建议在没有生产凭据、私有数据且可随时丢弃的隔离环境使用。请先备份重要内容。

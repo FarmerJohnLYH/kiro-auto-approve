@@ -1,4 +1,5 @@
 'use strict';
+const {quoteWildcards,repair}=require('./health');
 const {planPolicy}=require('./policy');
 const {journal,encodeJournal,approvalHook}=require('./controller');
 const {writeWithRetry,savePolicy}=require('./files');
@@ -42,7 +43,8 @@ async function reconcile(db,config,{policy,hook,edit,log,explicit=false}) {
       db.expect('paused',null);
       db.expect('journal',saved.raw);
       const enabled=key==='policy'?policy:hook;
-      const current=db.read(key),row=saved.changes[key];
+      let current=db.read(key);
+      const row=saved.changes[key];
       if(!enabled) {
         if(!row)continue;
         if(current!==row.before && current!==null) await writeWithRetry(db,key,row.after,row.before);
@@ -53,6 +55,15 @@ async function reconcile(db,config,{policy,hook,edit,log,explicit=false}) {
         continue;
       }
       if(key==='policy' && db.read('legacy')!==null) throw Error('旧 permissions.json 存在，请先迁移');
+      if(key==='policy' && current!==null) {
+        const fixed=quoteWildcards(current);
+        if(fixed) {
+          const backup=await repair({db,key,before:current,after:fixed});
+          log('已给权限通配符 * 补上引号，原文件备份 '+backup);
+          current=fixed;
+          changed=true;
+        }
+      }
       if(key==='hook' && current!==null && current!==approvalHook()) throw Error('同名 Hook 有自定义内容，已保留');
       const after=key==='policy'?planPolicy(current).after:approvalHook();
       if(current===after)continue;

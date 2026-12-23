@@ -40,6 +40,11 @@
   "contributes": {
     "commands": [
       {
+        "command": "kiroAutoApprove.repairPermissions",
+        "category": "Kiro Auto Approve",
+        "title": "检查并修复权限文件 / Repair Permissions"
+      },
+      {
         "command": "kiroAutoApprove.enable",
         "category": "Kiro Auto Approve",
         "title": "启用自动批准 / Enable"

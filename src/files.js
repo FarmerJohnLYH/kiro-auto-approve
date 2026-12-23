@@ -31,8 +31,11 @@ function stat(file) {
   catch (e) { if (e.code !== 'ENOENT') throw e; }
 }
 
-function store(root, dirty = () => false) {
+function store(root, dirty = () => false, directory = path.join(root,'settings')) {
+  const backup = path.join(directory,'permissions.'+randomUUID()+'.bak');
   function name(key) {
+    if (key === 'backup') return backup;
+    if (key === 'policy' || key === 'legacy') return path.join(directory,files[key][1]);
     if (!Object.hasOwn(files, key)) throw Error('未知文件类型');
     return path.join(root, ...files[key]);
   }

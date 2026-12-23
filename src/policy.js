@@ -8,10 +8,14 @@ function check(valid) {
   if (!valid) throw new Error('permissions.yaml 格式无效或有歧义，已停止修改。请检查 YAML、规则和预设列表。');
 }
 
-function readDocument(text) {
+function readDocument(text, repairable = false) {
   check(!/[\x00-\x08\x0b\x0c\x0e-\x1f\uFEFF]|\r(?!\n)/.test(text));
   const doc = YAML.parseDocument(text, { strict: true, uniqueKeys: true, prettyErrors: false });
-  check(!doc.errors.length && !doc.warnings.length && !doc.directives.yaml.explicit &&
+  if (doc.errors.length) {
+    const pos = doc.errors[0].pos?.[0] ?? 0;
+    throw Error('permissions.yaml 语法错误，第 ' + text.slice(0,pos).split('\n').length + ' 行');
+  }
+  check(!doc.warnings.length && !doc.directives.yaml.explicit &&
     Object.keys(doc.directives.tags).length === 1);
   YAML.visit(doc, (_key, node, path) => {
     check(path.length < 64 && !YAML.isAlias(node) && !node?.anchor && !node?.tag);
@@ -32,10 +36,12 @@ function readDocument(text) {
   if (root.has('policies')) check(isList(value.policies));
   if (root.has('rules')) {
     check(Array.isArray(value.rules));
-    for (const rule of value.rules) {
+    for (const [index, rule] of value.rules.entries()) {
+      if (rule && typeof rule === 'object' && Object.keys(rule).some(k=>!['capability','effect','match','exclude'].includes(k)))
+        throw Error('permissions.yaml 第 '+(index+1)+' 条规则含未知字段，仅支持 capability、effect、match、exclude');
       check(rule && isText(rule.capability) && ['deny', 'ask', 'allow', 'evaluate'].includes(rule.effect));
       for (const field of ['match', 'exclude']) {
-        if (Object.hasOwn(rule, field)) check(isList(rule[field]));
+        if (Object.hasOwn(rule, field)) check(isList(rule[field]) || (repairable && isText(rule[field])));
       }
     }
   }
@@ -89,4 +95,4 @@ function planPolicy(before) {
   return { after: bom + next, note, asks, denies, already };
 }
 
-module.exports = { planPolicy };
+module.exports = { planPolicy, readDocument };
