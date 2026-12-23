@@ -85,7 +85,7 @@ for (const name of ['Kiro','Visual Studio Code'])test(name+' selected uninstall 
   const settings={[enabledKey]:true,'kiroAutoApprove.modelOverride.model':'auto','kiroAutoApprove.modelOverride.effort':'medium',
     [(name==='Kiro'?'kiroAgent':'kiroExtension')+'.agentAutonomy']:'Supervised'};
   const initial={lastSelectedModelId:'original',lastSelectedEffortLevel:'low',other:42};
-  let native={...initial},removed=0,cancel=true;
+  let native={...initial},removed=0,cancel=true,changed;
   const saved=new Map(),commands=new Map(),errors=[];
   const disposable={dispose(){}};
   const context={extension,extensionPath:extension.extensionPath,extensionMode:3,subscriptions:[],
@@ -97,7 +97,7 @@ for (const name of ['Kiro','Visual Studio Code'])test(name+' selected uninstall 
     if(previous===undefined)delete process.env.KAA_TEST_HOME;else process.env.KAA_TEST_HOME=previous;
   });
   const api={ExtensionMode:{Test:3},ConfigurationTarget:{Global:1},env:{appName:name},
-    workspace:{textDocuments:[],isTrusted:true,onDidGrantWorkspaceTrust:()=>disposable,onDidChangeConfiguration:()=>disposable,
+    workspace:{textDocuments:[],isTrusted:true,onDidGrantWorkspaceTrust:()=>disposable,onDidChangeConfiguration:fn=>{changed=fn;return disposable;},
       getConfiguration(section){return {get:(k,f)=>settings[section?section+'.'+k:k]??f,
         inspect:k=>({globalValue:settings[k]}),update:async(k,v)=>{settings[k]=v;}};}},
     commands:{registerCommand(k,fn){commands.set(k,fn);return disposable;},getCommands:async()=>['workbench.extensions.uninstallExtension'],
@@ -114,6 +114,17 @@ for (const name of ['Kiro','Visual Studio Code'])test(name+' selected uninstall 
   await driver.settle();
   assert.deepEqual(errors,[]);
   assert.deepEqual(native,{lastSelectedModelId:'auto',lastSelectedEffortLevel:'medium',other:42});
+  assert.equal(driver.config.inspect().value,'Supervised');
+  assert.equal(driver.inspect().mode,'权限');
+  assert.equal(driver.inspect().issue,false);
+  for(const key of ['hook','question','steering'])assert.equal(driver.db.read(key),null);
+  assert.deepEqual(JSON.parse(driver.db.read('journal')).settings,{});
+  const key='kiroAutoApprove.channels.hook';
+  settings[key]=true;
+  changed({affectsConfiguration:section=>key===section||key.startsWith(section+'.')});
+  await driver.settle();
+  assert.equal(driver.config.inspect().value,'Autopilot');
+  assert.equal(driver.inspect().mode,'双通道');
   await commands.get('kiroAutoApprove.uninstall')();
   assert.equal(removed,0);
   assert.equal(settings[enabledKey],true);

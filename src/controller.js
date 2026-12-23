@@ -17,10 +17,10 @@ function plan(db, mode, config) {
   if (!['both','policy','hook'].includes(mode)) throw Error('未知审批模式');
   if (db.read('journal') !== null) throw Error('已有备份，请先恢复原设置再切换模式。');
   const changes = {}, lines = [];
-  const old = config.inspect();
-  if (old.value !== 'Autopilot' && old.value !== 'Supervised') throw Error('此版本没有可用的 agentAutonomy 设置。');
-  const setting = old.value === 'Autopilot' ? null : {key:config.key, before: old.global ?? null,...(config.settingsFile ? {file:config.settingsFile} : {})};
-  lines.push(config.key + '  ' + old.value + (setting ? ' → Autopilot' : '（不改）'));
+  const old = mode === 'policy' ? null : config.inspect();
+  if (old && old.value !== 'Autopilot' && old.value !== 'Supervised') throw Error('此版本没有可用的 agentAutonomy 设置。');
+  const setting = !old || old.value === 'Autopilot' ? null : {key:config.key, before: old.global ?? null,...(config.settingsFile ? {file:config.settingsFile} : {})};
+  if (old) lines.push(config.key + '  ' + old.value + (setting ? ' → Autopilot' : '（不改）'));
   if (mode !== 'hook') {
     const before = db.read('policy');
     if (db.read('legacy') !== null) throw Error('发现 permissions.json，请先在 Kiro 中确认当前权限文件，或只启用 Hook。');
@@ -69,6 +69,18 @@ function journal(db) {
   return {...value,raw,settings};
 }
 
+async function restoreSetting(config, {key,before,file}, log) {
+  if (key!==config.key || (file && config.settingsFile && file!==config.settingsFile))
+    throw Error('请在原来的 IDE 配置中恢复 ' + key);
+  const current = config.inspect().global ?? null;
+  if (current !== before) {
+    if (current !== 'Autopilot') throw Error('设置已由外部修改，保留 ' + key);
+    await config.update(before ?? undefined);
+    if ((config.inspect().global ?? null) !== before) throw Error('无法验证 ' + key);
+  }
+  log('已恢复 ' + key + ' → ' + (before ?? '原默认值'));
+}
+
 async function restore(db, config, log, {deferOther=false,settingsOnly=false} = {}) {
   const saved = journal(db);
   if (!saved) return log('没有需要恢复的自动批准变更。');
@@ -87,15 +99,8 @@ async function restore(db, config, log, {deferOther=false,settingsOnly=false} = 
   }
   if (settings[config.key]) {
     try {
-      const {key, before} = settings[config.key];
-      const current = config.inspect().global ?? null;
-      if (current !== before) {
-        if (current !== 'Autopilot') throw Error('设置已由外部修改，保留 ' + key);
-        await config.update(before ?? undefined);
-        if ((config.inspect().global ?? null) !== before) throw Error('无法验证 ' + key);
-      }
-      delete settings[key];
-      log('已恢复 ' + key + ' → ' + (before ?? '原默认值'));
+      await restoreSetting(config,settings[config.key],log);
+      delete settings[config.key];
     } catch (e) { problems.push(e.message); }
   }
   for (const key of Object.keys(settings)) {
@@ -118,9 +123,12 @@ async function apply(db, config, preview, edit, log) {
   // Persist the chosen narrow mode even if every requested file already exists.
   if (!setting && !Object.keys(changes).length && mode === 'both') return log('已经配置，无需改动。');
   for (const [key,row] of Object.entries(changes)) db.expect(key,row.before);
-  const current = config.inspect();
-  if (current.value !== old.value || current.global !== old.global) throw Error('审批设置已变动，请重新预览。');
-  await writeWithRetry(db, 'journal',null,encodeJournal({changes,settings:{[config.key]:setting},mode}));
+  if (mode !== 'policy') {
+    const current = config.inspect();
+    if (current.value !== old.value || current.global !== old.global) throw Error('审批设置已变动，请重新预览。');
+  }
+  const settings = mode === 'policy' ? {} : {[config.key]:setting};
+  await writeWithRetry(db, 'journal',null,encodeJournal({changes,settings,mode}));
   log('还原备份 ' + db.name('journal'));
   try {
     if (setting) {
@@ -138,7 +146,7 @@ async function apply(db, config, preview, edit, log) {
       log('已添加 PermissionRequest → allow 到 ' + db.name('hook'));
     }
     for (const [key,row] of Object.entries(changes)) db.expect(key,row.after);
-    if (config.inspect().value !== 'Autopilot') throw Error('启用期间 Autopilot 设置已改变。');
+    if (mode !== 'policy' && config.inspect().value !== 'Autopilot') throw Error('启用期间 Autopilot 设置已改变。');
   } catch (e) {
     log('启用未完成，尝试撤销本次改动。');
     try { await restore(db, config, log); }
@@ -171,4 +179,4 @@ function questions(db, enabled, log) {
   if (conflicts.length) throw Error('下列文件有外部修改，仍可能生效，请核对 ' + conflicts.join('、'));
 }
 
-module.exports = { approvalHook, plan, journal, apply, restore, questions, encodeJournal };
+module.exports = { approvalHook, plan, journal, apply, restore, restoreSetting, questions, encodeJournal };

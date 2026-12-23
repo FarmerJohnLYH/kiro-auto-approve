@@ -1,15 +1,16 @@
 'use strict';
 const {quoteWildcards,repair}=require('./health');
 const {planPolicy}=require('./policy');
-const {journal,encodeJournal,approvalHook}=require('./controller');
+const {journal,encodeJournal,approvalHook,restoreSetting}=require('./controller');
 const {writeWithRetry,savePolicy}=require('./files');
 const {autoStart,pause}=require('./startup');
 
 // Reconcile each file independently. Record its exact previous bytes before writing.
 // A conflict with another Hook cannot suppress a valid permissions.yaml change.
-async function reconcile(db,config,{policy,hook,edit,log,explicit=false}) {
+async function reconcile(db,config,{policy=true,hook=false,edit,log,explicit=false}) {
   const marker=db.read('paused');
-  if (marker!==null && !explicit) return autoStart(db,config,{trusted:true,available:true,edit,log});
+  const resume=expected=>autoStart(db,config,{trusted:true,available:true,edit,log,expected});
+  if (marker!==null && !explicit) return resume('paused');
   if (!policy && !hook) {
     await pause(db,config,log);
     return {status:'paused'};
@@ -18,19 +19,12 @@ async function reconcile(db,config,{policy,hook,edit,log,explicit=false}) {
   let saved=journal(db), changed=false;
   const errors=[];
   if (!saved) {
-    const old=config.inspect();
-    if (!['Supervised','Autopilot'].includes(old.value)) throw Error('无法读取宿主审批设置');
-    const row=old.value==='Autopilot'?null:{key:config.key,before:old.global??null,...(config.settingsFile?{file:config.settingsFile}:{})};
-    await writeWithRetry(db,'journal',null,encodeJournal({changes:{},settings:{[config.key]:row},mode}));
+    // Autopilot is acquired by joinHost only for an opted-in Hook.
+    await writeWithRetry(db,'journal',null,encodeJournal({changes:{},settings:{},mode}));
     saved=journal(db);
-    if(row) {
-      await config.update('Autopilot');
-      log(config.key+' → Autopilot');
-      changed=true;
-    }
   }
-  async function remember(changes) {
-    const raw=encodeJournal({...saved,changes,mode});
+  async function remember(changes,settings=saved.settings) {
+    const raw=encodeJournal({changes,settings,mode});
     if(raw!==saved.raw) {
       await writeWithRetry(db,'journal',saved.raw,raw);
       saved=journal(db);
@@ -38,15 +32,27 @@ async function reconcile(db,config,{policy,hook,edit,log,explicit=false}) {
   }
   await remember(saved.changes);
   if(marker!==null)await writeWithRetry(db,'paused',marker,null);
+  // Prior versions managed Autopilot even in permission-only mode. Release
+  // just this host's recorded change; other hosts restore on their next run.
+  if (!hook && Object.hasOwn(saved.settings,config.key)) {
+    try {
+      db.expect('paused',null);
+      db.expect('journal',saved.raw);
+      const settings={...saved.settings};
+      if(settings[config.key])await restoreSetting(config,settings[config.key],log);
+      delete settings[config.key];
+      await remember(saved.changes,settings);
+    } catch(e) { errors.push(config.key+' · '+e.message); }
+  }
   for(const key of ['policy','hook']) {
     try {
       db.expect('paused',null);
       db.expect('journal',saved.raw);
       const enabled=key==='policy'?policy:hook;
-      let current=db.read(key);
       const row=saved.changes[key];
+      if(!enabled && !row)continue;
+      let current=db.read(key);
       if(!enabled) {
-        if(!row)continue;
         if(current!==row.before && current!==null) await writeWithRetry(db,key,row.after,row.before);
         const changes={...saved.changes};
         delete changes[key];
@@ -79,7 +85,7 @@ async function reconcile(db,config,{policy,hook,edit,log,explicit=false}) {
   }
   errors.forEach(log);
   if(errors.length)return {status:'changed'};
-  const result=await autoStart(db,config,{trusted:true,available:true,edit,log});
+  const result=await resume(mode);
   return changed&&result.status==='active'?{status:'enabled'}:result;
 }
 module.exports={reconcile};

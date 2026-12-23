@@ -40,24 +40,26 @@ exports.run = async () => {
   const config = () => vscode.workspace.getConfiguration();
   const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
-    if (extension.isActive && config().get(key) === 'Autopilot' && [policy,hook,journal].every(f=>fs.existsSync(f))) break;
+    if (extension.isActive && [policy,journal].every(f=>fs.existsSync(f))) break;
     await new Promise(r=>setTimeout(r,100));
   }
   assert.ok(extension.isActive,'Installed VSIX did not activate on startup');
-  assert.equal(config().get(key),'Autopilot');
-  assert.equal(config().inspect(key)?.globalValue,'Autopilot');
+  assert.equal(config().get(key),'Supervised');
+  assert.equal(config().inspect(key)?.globalValue,'Supervised');
+  for (const [name,value] of Object.entries({permission:true,hook:false,webview:false})) {
+    const setting='kiroAutoApprove.channels.'+name;
+    assert.equal(config().inspect(setting)?.defaultValue,value,setting);
+    assert.equal(config().get(setting),value,setting);
+  }
   const policyText = fs.readFileSync(policy,'utf8');
-  const hookText = fs.readFileSync(hook,'utf8');
   assert.deepEqual(yaml.parse(policyText),{rules:[{capability:'all',effect:'allow'}]});
-  const definition = JSON.parse(hookText);
-  assert.equal(definition.hooks.length,1);
-  assert.equal(definition.hooks[0].trigger,'PermissionRequest');
-  assert.match(definition.hooks[0].action.command,/allow/);
+  assert.equal(fs.existsSync(hook),false);
   const saved = JSON.parse(fs.readFileSync(journal,'utf8'));
-  assert.equal(saved.setting.key,key);
-  assert.equal(saved.setting.before,'Supervised');
+  assert.equal(saved.mode,'policy');
+  assert.equal(saved.setting,null);
+  assert.deepEqual(saved.settings,{});
+  assert.deepEqual(Object.keys(saved.changes),['policy']);
   assert.equal(saved.changes.policy.after,policyText);
-  assert.equal(saved.changes.hook.after,hookText);
   assert.equal(fs.existsSync(join(profile,'kiro-auto-approve','paused-v1.json')),false);
   assert.equal(config().get('kiroAutoApprove.answerQuestions'),false);
   assert.equal(fs.existsSync(join(profile,'hooks','kiro-auto-approve-questions.json')),false);
@@ -67,7 +69,7 @@ exports.run = async () => {
   for (const command of expected) assert.ok(available.includes(command), 'Missing command ' + command);
   fs.writeFileSync(process.env.KAA_RESULT,JSON.stringify({
     ok:true, phase, app:vscode.env.appName, kiro:kiro.id, kiroVersion:kiro.packageJSON.version,
-    commands:expected, startupActivated:true, key, previous:'Supervised', current:'Autopilot',
-    explicitAllowRule:true, permissionHook:true, recoveryJournal:true, answerQuestions:false
+    commands:expected, startupActivated:true, key, previous:'Supervised', current:'Supervised',
+    explicitAllowRule:true, permissionHook:false, webview:false, recoveryJournal:true, answerQuestions:false
   }),{flag:'wx'});
 };

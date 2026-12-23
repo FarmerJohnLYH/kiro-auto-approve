@@ -52,7 +52,7 @@ async function joinHost(db,config,saved,log) {
   }
   if (!['Supervised','Autopilot'].includes(old.value)) return {status:'changed'};
   // A v0.1 record with no owner cannot distinguish user opt-out from a new host.
-  if (!Object.keys(saved.settings).length && old.value === 'Supervised') {
+  if (!saved.mode && !Object.keys(saved.settings).length && old.value === 'Supervised') {
     log('旧备份未记录原宿主，已保留 ' + key);
     return {status:'changed'};
   }
@@ -85,7 +85,7 @@ async function joinHost(db,config,saved,log) {
   }
 }
 
-async function autoStart(db,config,{trusted,available,edit,log}) {
+async function autoStart(db,config,{trusted,available,edit,log,expected,mode='policy'}) {
   if (!trusted) return {status:'untrusted'};
   if (!available) return {status:'missing'};
   const saved = journal(db);
@@ -95,6 +95,9 @@ async function autoStart(db,config,{trusted,available,edit,log}) {
     }
     return {status:'paused'};
   }
+  // A concurrent host may pause or replace the shared journal. Never fall
+  // through from native checkbox reconciliation to a fresh bootstrap.
+  if (expected && saved?.mode !== expected) return {status:'changed'};
   if (saved) {
     for (const [key,row] of Object.entries(saved.changes)) {
       if (db.read(key) !== row.after) {
@@ -110,10 +113,10 @@ async function autoStart(db,config,{trusted,available,edit,log}) {
       log('保留已变更的授权规则或审批 Hook。');
       return {status:'changed'};
     }
-    const state = await joinHost(db,config,snapshot,log);
+    const state = snapshot.mode === 'policy' ? {status:'active'} : await joinHost(db,config,snapshot,log);
     return migrated && state.status !== 'changed' ? {status:'migrated'} : state;
   }
-  const preview = plan(db,'both',config);
+  const preview = plan(db,mode,config);
   if (!preview.setting && !Object.keys(preview.changes).length) return {status:'preexisting'};
   preview.lines.forEach(log);
   db.expect('paused',null);

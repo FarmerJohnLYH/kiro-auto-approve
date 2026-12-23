@@ -155,7 +155,7 @@ function activate(context) {
   const channelSection=prefix+'channels';
   const channels=()=>{
     const c=ws.getConfiguration(channelSection);
-    return {policy:c.get('permission',true),hook:c.get('hook',true),webview:c.get('webview',true)};
+    return {policy:c.get('permission',true),hook:c.get('hook',false),webview:c.get('webview',false)};
   };
   const syncChannels=explicit=>reconcile(db,config,{...channels(),explicit,edit,log});
   const web = companion({vscode,context,config,log,
@@ -172,6 +172,8 @@ function activate(context) {
   function startWebview() {
     requireHost();
     if(!channels().webview) throw Error('请在扩展设置中勾选 Channels › Webview。');
+    if(config.inspect().value!=='Autopilot' && !ws.getConfiguration().get(setting,false))
+      throw Error('界面审批需要 Kiro 处于 Autopilot 模式。请在 Kiro 中切换模式。');
     web.start();
     void ui.showInformationMessage('已请求打开独立配置窗口。请在其中信任测试项目、登录 Kiro 并打开聊天。界面操作仅适用于可识别的卡片。主窗口可查看状态或停止适配。');
   }
@@ -215,7 +217,7 @@ function activate(context) {
       details.push('自行决定  ' + count + '/2 个文件匹配');
     } catch (e) { issue = true; details.push(e.message); }
     const mode = policy && hook ? '双通道' : policy ? '权限' : hook ? 'Hook' : '未配置';
-    if ((policy || hook) && config.inspect().value !== 'Autopilot') issue = true;
+    if (desired.hook && hook && config.inspect().value !== 'Autopilot') issue = true;
     return {details,mode,answer,issue};
   }
   let pending = Promise.resolve();
@@ -314,7 +316,9 @@ function activate(context) {
           .then(button=>{if(button) report();});
       }
       if (state.status !== 'enabled' && state.status !== 'migrated') return;
-      const what = state.status === 'migrated' ? '已将旧预设迁移为显式授权规则' : '已自动启用命令、文件和普通工具审批';
+      const {policy,hook}=channels();
+      const what = state.status === 'migrated' ? '已将旧预设迁移为显式授权规则' :
+        hook ? '已启用'+(policy?'权限规则和':'')+'审批 Hook' : '已启用 permissions.yaml 权限规则';
       void ui.showWarningMessage('Kiro Auto Approve · '+what+'。所有共用该用户目录的项目均受影响。可运行命令、改写文件、产生费用。卸载后请完整重启，立即撤销请点“撤销并停用”。目录 '+root,
         '撤销并停用','查看详情').then(button=>{
           if (button === '查看详情') report();

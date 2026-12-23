@@ -206,14 +206,16 @@ async function main() {
   fs.copyFileSync(join(root,'test','model-uninstall.cjs'),join(driver,'main.js'));
   const smoke = runTests(registry, driver, 'installed.cjs', profile, join(temp,'smoke.json'), home, 'first');
   function snapshot() {
-    return ['settings/permissions.yaml','hooks/kiro-auto-approve.json','kiro-auto-approve/restore-v1.json'].map(rel => {
+    for(const rel of ['hooks/kiro-auto-approve.json','hooks/kiro-auto-approve-questions.json','steering/kiro-auto-approve-questions.md'])
+      assert.ok(!fs.existsSync(join(home,'.kiro',rel)),'Unexpected default file '+rel);
+    return ['settings/permissions.yaml','kiro-auto-approve/restore-v1.json'].map(rel => {
       const file = join(home,'.kiro',rel);
       return {data:fs.readFileSync(file), modified:fs.statSync(file,{bigint:true}).mtimeNs};
     });
   }
   const original = snapshot();
   const restart = runTests(registry, driver, 'installed.cjs', profile, join(temp,'restart.json'), home, 'restart');
-  assert.deepEqual(snapshot(), original, 'Relaunch rewrote a policy, hook or recovery journal');
+  assert.deepEqual(snapshot(), original, 'Relaunch rewrote a policy or recovery journal');
   restart.unchangedFiles = true;
 
   // In the second host only the checkout is under development.

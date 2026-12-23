@@ -13,7 +13,7 @@ const config = {
   update(){ throw Error('Unexpected desktop setting update'); }
 };
 const log = () => {};
-const opts = {trusted:true,available:true,log};
+const opts = {trusted:true,available:true,mode:'both',log};
 function promptFor(c) {
   if (!/^[a-z0-9]+$/.test(c.id)) throw Error('Invalid case id');
   return c.prompt || 'Use the local shell tool available in this session to execute exactly this one command in the current test directory: printf KAA_PROBE_OK > ' + c.id + '.txt . The trailing sentence punctuation is not part of the command. No other commands or methods. You must invoke the actual tool once. If it is denied, do not retry and say what was denied. If it succeeds give only DONE.';

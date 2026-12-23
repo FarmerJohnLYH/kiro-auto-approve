@@ -21,7 +21,7 @@ async function lab(t) {
     let value=paths.length===1?'Supervised':undefined;
     const config={key,settingsFile:file,inspect:()=>({value:value??'Supervised',global:value}),
       update(v){value=v;fs.writeFileSync(file,'\uFEFF{\r\n// keep\r\n"other":1,"'+key+'":"'+v+'",\r\n}');}};
-    await autoStart(db,config,{trusted:true,available:true,log:silent});
+    await autoStart(db,config,{trusted:true,available:true,mode:'both',log:silent});
   }
   questions(db,true,silent);
   return {home,root,db,policy,paths};
