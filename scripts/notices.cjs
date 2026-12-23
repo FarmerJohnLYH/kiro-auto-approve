@@ -11,8 +11,8 @@ const read = file => normalize(fs.readFileSync(path.resolve(root, file), 'utf8')
 
 async function bundled() {
   const packages = new Map();
-  const options = {absWorkingDir: root, bundle: true, platform: 'node', target: 'node20', write: false, metafile: true};
-  for (const entry of ['src/webview-launch.js', 'src/extension.js']) {
+  const options = {absWorkingDir: root, alias:{'jsonc-parser':'jsonc-parser/lib/esm/main.js'}, bundle: true, platform: 'node', target: 'node20', write: false, metafile: true};
+  for (const entry of ['src/webview-launch.js', 'src/extension.js', 'src/uninstall.js']) {
     const result = await esbuild.build({...options, entryPoints: [entry], external: ['vscode']});
     for (const out of Object.values(result.metafile.outputs)) {
       for (const [file, input] of Object.entries(out.inputs)) {

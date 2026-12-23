@@ -56,7 +56,7 @@ async function joinHost(db,config,saved,log) {
     log('旧备份未记录原宿主，已保留 ' + key);
     return {status:'changed'};
   }
-  const setting = old.value === 'Autopilot' ? null : {key,before:old.global ?? null};
+  const setting = old.value === 'Autopilot' ? null : {key,before:old.global ?? null,...(config.settingsFile ? {file:config.settingsFile} : {})};
   const raw = encodeJournal({...saved,settings:{...saved.settings,[key]:setting}});
   db.expect('paused',null);
   await writeWithRetry(db,'journal',saved.raw,raw);

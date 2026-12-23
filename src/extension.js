@@ -14,7 +14,7 @@ const { questionFiles } = require('./questions');
 const ws = vscode.workspace, ui = vscode.window;
 const prefix = 'kiroAutoApprove.';
 const setting = prefix + 'answerQuestions';
-const risk = '会影响此用户目录下的所有项目及共用该目录的 IDE、CLI。Kiro 可执行命令、删除文件、访问项目外数据、调用 MCP 并产生费用。仅在可信、隔离的环境使用。强制人工确认与禁止规则仍有效。卸载前请先恢复。';
+const risk = '会影响此用户目录下的所有项目及共用该目录的 IDE、CLI。Kiro 可执行命令、删除文件、访问项目外数据、调用 MCP 并产生费用。仅在可信、隔离的环境使用。强制人工确认与禁止规则仍有效。卸载后请完整重启。';
 
 function hostConfig() {
   const ide = /kiro/i.test(vscode.env.appName);
@@ -46,6 +46,10 @@ async function edit(file, before, after) {
 
 function activate(context) {
   const config = hostConfig();
+  const storage = context.globalStorageUri?.fsPath;
+  if (storage && path.basename(path.dirname(storage)).toLowerCase()==='globalstorage') {
+    config.settingsFile = path.join(path.dirname(path.dirname(storage)),'settings.json');
+  }
   const test = context.extensionMode === vscode.ExtensionMode.Test && process.env.KAA_TEST_HOME;
   const root = test ? path.join(test,'.kiro') : resolveRoot(os.homedir(),process.env.KIRO_HOME);
   const db = store(root, dirty);
@@ -237,6 +241,13 @@ function activate(context) {
     if (!test) void ui.showInformationMessage('“自行决定”' + (value?'已配置':'已关闭') +
       '，仅适用于后续支持的提问。' + db.name('question') + ' 和 ' + db.name('steering'));
   }
+  async function uninstall() {
+    await require('./remove-options').choose(db,ui,async()=>{
+      web.stop();
+      await vscode.commands.executeCommand('workbench.extensions.uninstallExtension',context.extension.id);
+    });
+  }
+  run('uninstall',uninstall);
   run('enable',enable);
   run('restore',rollback);
   run('status',report);
@@ -255,7 +266,8 @@ function activate(context) {
       }},
       {label:'$(window) 在独立窗口启动 Webview 兜底',description:'独立 IDE 配置，需在新窗口登录',fn:startWebview},
       {label:'$(debug-stop) 停止 Webview 兜底',fn:()=>{web.stop();report();}},
-      {label:'$(list-unordered) 查看配置与变更记录',fn:report}
+      {label:'$(list-unordered) 查看配置与变更记录',fn:report},
+      {label:'$(trash) 选择回退项并卸载',fn:uninstall}
     ],{title:'Kiro Auto Approve · ' + mode,ignoreFocusOut:true});
     if (item) await item.fn();
   });
@@ -275,7 +287,7 @@ function activate(context) {
       }
       if (state.status !== 'enabled' && state.status !== 'migrated') return;
       const what = state.status === 'migrated' ? '已将旧预设迁移为显式授权规则' : '已自动启用命令、文件和普通工具审批';
-      void ui.showWarningMessage('Kiro Auto Approve · '+what+'。所有共用该用户目录的项目均受影响。可运行命令、改写文件、产生费用。卸载前须还原。目录 '+root,
+      void ui.showWarningMessage('Kiro Auto Approve · '+what+'。所有共用该用户目录的项目均受影响。可运行命令、改写文件、产生费用。卸载后请完整重启，立即撤销请点“撤销并停用”。目录 '+root,
         '撤销并停用','查看详情').then(button=>{
           if (button === '查看详情') report();
           if (button === '撤销并停用') void enqueue(async()=>{ await pause(db,config,log); report(); });

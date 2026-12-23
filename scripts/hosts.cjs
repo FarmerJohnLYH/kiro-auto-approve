@@ -135,7 +135,7 @@ async function main() {
   if (!dir) throw Error('No installed files for target version');
   const code = fs.readFileSync(join(registry,dir,'dist','extension.js'));
   assert.deepEqual(code,fs.readFileSync(join(root,'dist','extension.js')));
-  for (const file of ['dist/webview-launch.js','media/icon.png']) {
+  for (const file of ['dist/webview-launch.js','dist/uninstall.js','media/icon.png']) {
     assert.deepEqual(fs.readFileSync(join(registry,dir,file)),fs.readFileSync(join(root,file)));
   }
   const codeSha256 = require('node:crypto').createHash('sha256').update(code).digest('hex');
@@ -222,7 +222,9 @@ async function main() {
   assert.ok(optOut.tests.includes('model-override-restart'));
   assert.ok(optOut.tests.includes('model-override-restore'));
   const synthetic = await require("./webview-host.cjs").webviewHost({exe,env:environment(join(temp,"webview-home")),profile:join(temp,"webview-profile"),registry,project,root});
-  const report = JSON.stringify({synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
+  command(registry,'--uninstall-extension',pkg.publisher+'.'+pkg.name);
+  const removed=runTests(registry,driver,'removed.cjs',profile,join(temp,'removed.json'),home,'removed');
+  const report = JSON.stringify({removed,synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);
   if (process.env.GITHUB_ACTIONS === 'true') fs.writeFileSync(join(root, 'host-result.json'), report + '\n');
 }

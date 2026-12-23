@@ -19,7 +19,7 @@ function plan(db, mode, config) {
   const changes = {}, lines = [];
   const old = config.inspect();
   if (old.value !== 'Autopilot' && old.value !== 'Supervised') throw Error('此版本没有可用的 agentAutonomy 设置。');
-  const setting = old.value === 'Autopilot' ? null : {key:config.key, before: old.global ?? null};
+  const setting = old.value === 'Autopilot' ? null : {key:config.key, before: old.global ?? null,...(config.settingsFile ? {file:config.settingsFile} : {})};
   lines.push(config.key + '  ' + old.value + (setting ? ' → Autopilot' : '（不改）'));
   if (mode !== 'hook') {
     const before = db.read('policy');

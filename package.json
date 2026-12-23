@@ -2,7 +2,7 @@
   "name": "kiro-auto-approve",
   "displayName": "Kiro Auto Approve",
   "description": "安装后在可信窗口自动配置 Kiro 用户级审批。可执行命令和修改文件，影响共用此目录的项目。支持还原，强制人工审批仍有效。",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "YuanhaoLiu",
   "license": "MIT",
   "repository": {
@@ -68,6 +68,11 @@
         "command": "kiroAutoApprove.stopWebview",
         "category": "Kiro Auto Approve",
         "title": "停止 Webview 兜底 / Stop Webview assistance"
+      },
+      {
+        "command": "kiroAutoApprove.uninstall",
+        "category": "Kiro Auto Approve",
+        "title": "选择回退项并卸载 / Select Rollback Items and Uninstall"
       }
     ],
     "configuration": {
@@ -182,14 +187,16 @@
     }
   },
   "scripts": {
-    "build": "esbuild src/extension.js src/webview-launch.js --bundle --platform=node --target=node20 --external:vscode --outdir=dist --legal-comments=eof",
+    "build": "esbuild src/extension.js src/uninstall.js src/webview-launch.js --bundle --platform=node --target=node20 --external:vscode --alias:jsonc-parser=jsonc-parser/lib/esm/main.js --outdir=dist --legal-comments=eof",
     "test": "npm run build && node --test test/*.test.js",
     "package": "npm run build && vsce package --no-dependencies",
     "test:ide": "node scripts/hosts.cjs",
     "test:webview": "node scripts/webview-smoke.cjs",
-    "test:live-desktop": "node qa/check-desktop.cjs"
+    "test:live-desktop": "node qa/check-desktop.cjs",
+    "vscode:uninstall": "node ./dist/uninstall.js"
   },
   "dependencies": {
+    "jsonc-parser": "3.3.1",
     "puppeteer-core": "24.37.5",
     "yaml": "2.9.1"
   },
