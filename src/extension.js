@@ -7,6 +7,7 @@ const { store, resolveRoot } = require('./files');
 const { planPolicy } = require('./policy');
 const { autoStart, pause, manual } = require('./startup');
 const { approvalHook, plan, questions, journal } = require('./controller');
+const { createPreferences, selection } = require('./models');
 const { questionFiles } = require('./questions');
 
 const ws = vscode.workspace, ui = vscode.window;
@@ -54,12 +55,69 @@ function activate(context) {
   const log = line => output.appendLine('[' + new Date().toLocaleTimeString() + '] ' + line);
   const subscribe = (...items) => context.subscriptions.push(...items);
   subscribe(output,bar);
+  const modelSection = prefix + 'modelOverride';
+  let preferences, modelEvents, timer, closed = false;
+  let modelSummary = '模型优先设置 · 关闭';
+  let writes = [];
+  const modelOptions = () => {
+    const c = ws.getConfiguration(modelSection);
+    return {enabled:c.get('enabled',false),model:c.get('model','auto'),
+      customModelId:c.get('customModelId',''),effort:c.get('effort','inherit')};
+  };
+  function adapter() {
+    const ext = vscode.extensions.getExtension(config.id);
+    if (!ext || ext.id.toLowerCase() !== config.id.toLowerCase()) throw Error('未找到本机 Kiro 扩展。');
+    return preferences ??= createPreferences({memento:context.globalState,extensionId:ext.id});
+  }
+  function stopWatching() {
+    clearTimeout(timer);
+    modelEvents?.dispose();
+    modelEvents = undefined;
+  }
+  subscribe({dispose(){ closed = true; stopWatching(); }});
+  function recheck() {
+    if (closed || !modelEvents) return;
+    clearTimeout(timer);
+    timer = setTimeout(()=>{if (!closed) void enqueue(()=>syncModel(false));},180);
+  }
+  async function syncModel(notify) {
+    if (closed || !ws.isTrusted || !config.available()) return;
+    const options = modelOptions();
+    const prefs = adapter();
+    if (!options.enabled) {
+      stopWatching();
+      if (!prefs.hasBackup()) {
+        modelSummary = '模型优先设置 · 关闭';
+        return;
+      }
+    }
+    try {
+      if (options.enabled && !modelEvents) modelEvents = prefs.watch(recheck);
+      const r = await prefs.sync(options);
+      const wanted = selection(options);
+      modelSummary = options.enabled
+        ? '新会话偏好已回读 · ' + wanted.model + ' · ' + (wanted.effort || '沿用 Kiro 强度')
+        : r.status === 'changed' ? '已关闭模型优先设置，保留之后的手动修改' : '已还原模型偏好';
+      if (r.status === 'applied') {
+        writes = writes.filter(at=>Date.now()-at < 5000);
+        writes.push(Date.now());
+        if (writes.length > 6) throw Error('检测到模型设置反复变化。请检查其他窗口，已暂停本窗口的偏好同步。');
+      }
+      if (notify || r.status !== 'active') log(modelSummary);
+      if (notify && !test) void ui.showInformationMessage('Kiro · '+modelSummary+'。新建本地会话后，请在模型面板核对账号支持的实际档位。');
+    } catch (e) {
+      stopWatching();
+      modelSummary = '模型适配未确认，请检查输出';
+      throw e;
+    }
+  }
   function requireHost() {
     if (!ws.isTrusted) throw Error('请先在可信工作区启用。');
     if (!config.available()) throw Error('当前窗口未找到 ' + config.id + '。请在 Kiro 所在的扩展宿主安装和启用插件。');
   }
   function inspect() {
     const details = [vscode.env.appName + ' · ' + (vscode.env.remoteName || '本地') + ' · ' + process.platform,root];
+    details.push(modelSummary);
     let policy = false, hook = false, answer = false, issue = false;
     if (!config.available()) details.push('未找到 ' + config.id);
     details.push(config.key + ' = ' + (config.inspect().value ?? '未知'));
@@ -163,6 +221,7 @@ function activate(context) {
     const item = await ui.showQuickPick([
       {label:'$(play) 启用自动批准',fn:enable},
       {label:'$(history) 恢复原审批设置',fn:rollback},
+      {label:'$(settings-gear) 默认模型与推理强度',description:modelSummary,fn:()=>vscode.commands.executeCommand('workbench.action.openSettings','@ext:YuanhaoLiu.kiro-auto-approve modelOverride')},
       {label:'$(settings-gear) 普通提问 · 自行决定',description:'打开设置',fn:()=>vscode.commands.executeCommand('workbench.action.openSettings','@id:'+setting)},
       {label:answer ? '$(close) 关闭自行决定' : '$(comment-discussion) 开启自行决定',description:'全局提问 Hook 与 Steering',fn:async()=>{
         if (ws.getConfiguration().get(setting,false) === !answer) switchQuestions(!answer);
@@ -176,6 +235,7 @@ function activate(context) {
   function scheduleStart() {
     if (started || !ws.isTrusted || !config.available()) return;
     started = true;
+    void enqueue(()=>syncModel(false));
     void enqueue(async()=>{
       const state = await autoStart(db,config,{
         trusted:ws.isTrusted,available:config.available(),edit,log
@@ -195,6 +255,10 @@ function activate(context) {
     });
   }
   subscribe(ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
+    if (e.affectsConfiguration(modelSection)) {
+      writes = [];
+      void enqueue(()=>syncModel(true));
+    }
     if (e.affectsConfiguration(setting)) void enqueue(()=>switchQuestions(ws.getConfiguration().get(setting,false)));
     else if (e.affectsConfiguration(config.key)) inspect();
   }),vscode.extensions.onDidChange(()=>{inspect();scheduleStart();}),ui.onDidChangeWindowState(s=>{if(s.focused) inspect();}));
@@ -202,7 +266,7 @@ function activate(context) {
   scheduleStart();
   // Test driver is available only to explicitly launched extension tests with a private home.
   if (test) return {
-    config,db,inspect,settle:()=>pending,
+    config,db,inspect,settle:()=>pending,modelPreferences:()=>adapter().read(),
     async enable(mode,failEditor=false) {
       requireHost();
       const p=plan(db,mode,config);

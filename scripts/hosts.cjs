@@ -159,9 +159,16 @@ function main() {
     if (!win) args.push('--force-disable-user-env');
     if (mac) args.push('--use-mock-keychain','--disable-keytar');
     if (platform === 'linux') args.push('--no-sandbox','--disable-dev-shm-usage');
+    const env = {...environment(userHome), KAA_RESULT:marker, KAA_REGISTRY:dir, KAA_PHASE:phase};
+    if (tests === 'ide.cjs') {
+      // Both test launches share this isolated profile. Never expose or copy a
+      // real user profile. The checkpoint holds a digest of two test values.
+      assert.equal(userHome, join(temp,'dev-home'));
+      assert.equal(dataDir, join(temp,'dev-profile'));
+      env.KAA_MODEL_CHECKPOINT = join(temp,'model-initial.sha256');
+    }
     const proc = spawnSync(exe, [...args, project], {
-      env:{...environment(userHome), KAA_RESULT:marker, KAA_REGISTRY:dir, KAA_PHASE:phase},
-      stdio:'inherit', timeout:mac ? 90000 : 180000, killSignal:'SIGKILL'
+      env, stdio:'inherit', timeout:mac ? 150000 : 210000, killSignal:'SIGKILL'
     });
     if (proc.error || proc.status !== 0) {
       const logs = join(dataDir,'logs');
@@ -207,7 +214,10 @@ function main() {
   const devProfile = join(temp,'dev-profile'), devHome = join(temp,'dev-home');
   seedSettings(devProfile);
   const outcome = runTests(exts, root, 'ide.cjs', devProfile, result, devHome, 'regression');
+  assert.ok(outcome.tests.includes('model-override-change'));
   const optOut = runTests(exts, root, 'ide.cjs', devProfile, join(temp,'opt-out.json'), devHome, 'opt-out');
+  assert.ok(optOut.tests.includes('model-override-restart'));
+  assert.ok(optOut.tests.includes('model-override-restore'));
   const report = JSON.stringify({target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);
   if (process.env.GITHUB_ACTIONS === 'true') fs.writeFileSync(join(root, 'host-result.json'), report + '\n');

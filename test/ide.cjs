@@ -3,9 +3,85 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
+const { createHash } = require('node:crypto');
 const vscode = require('vscode');
 const yaml = require('yaml');
 const pkg = require('../package.json');
+
+// Exercise the public settings in the disposable user profile. Observe only
+// the two model preferences via the extension's test driver, never editor state.
+async function checkModelOverride(driver, report) {
+  const { KAA_MODEL_CHECKPOINT:file, KAA_ROOT:root, KAA_TEST_HOME:home } = process.env;
+  assert.equal(home,path.join(root,'dev-home'));
+  assert.equal(file,path.join(root,'model-initial.sha256'));
+  assert.ok(!vscode.env.remoteName && vscode.workspace.isTrusted);
+  assert.equal(typeof driver.modelPreferences,'function');
+  const key = name => 'kiroAutoApprove.modelOverride.' + name;
+  const defaults = {enabled:false,model:'auto',effort:'inherit'};
+  const first = {model:'claude-sonnet-4.6',effort:'high'};
+  const second = {model:'claude-opus-4.8',effort:'xhigh'};
+  const settings = () => vscode.workspace.getConfiguration();
+  function checkControls(values) {
+    for (const [name,value] of Object.entries(values)) {
+      const setting = key(name);
+      const meta = settings().inspect(setting);
+      assert.equal(meta?.defaultValue,defaults[name], 'Unexpected default ' + setting);
+      assert.equal(settings().get(setting),value, 'Unexpected setting ' + setting);
+      assert.equal(meta.globalValue,values === defaults ? undefined : value);
+    }
+  }
+  async function set(name,value) {
+    await settings().update(key(name),value,vscode.ConfigurationTarget.Global);
+    await driver.settle();
+    assert.equal(settings().inspect(key(name))?.globalValue,value,'Setting not persisted: ' + name);
+  }
+  function digest({model,effort}) {
+    assert.ok([model,effort].every(v => v == null || typeof v === 'string'));
+    return createHash('sha256').update(JSON.stringify([model,effort])).digest('hex');
+  }
+  async function waitFor(expected,label) {
+    // Configuration change events can reach the host after update() resolves.
+    const deadline = Date.now() + 15000;
+    while (Date.now() < deadline) {
+      await driver.settle();
+      if (digest(await driver.modelPreferences()) === expected) return;
+      await new Promise(r=>setTimeout(r,100));
+    }
+    throw Error('Kiro preference readback failed: ' + label);
+  }
+  if (report.phase === 'regression') {
+    checkControls(defaults);
+    const initial = digest(await driver.modelPreferences());
+    fs.writeFileSync(file, initial, {flag:'wx',mode:0o600});
+    await set('model',first.model);
+    await set('effort',first.effort);
+    await waitFor(initial,'disabled');
+    report.tests.push('model-override-default-off');
+    await set('enabled',true);
+    await waitFor(digest(first),'enabled');
+    checkControls({enabled:true,...first});
+    report.tests.push('model-override-enable');
+    await set('model',second.model);
+    await waitFor(digest({...first,model:second.model}),'model changed');
+    await set('effort',second.effort);
+    await waitFor(digest(second),'effort changed');
+    checkControls({enabled:true,...second});
+    report.tests.push('model-override-change');
+    return; // Verify the persisted preference in the next real editor process.
+  }
+  const initial = fs.readFileSync(file,'utf8');
+  assert.match(initial,/^[a-f0-9]{64}$/);
+  checkControls({enabled:true,...second});
+  await waitFor(digest(second),'after restart');
+  report.tests.push('model-override-restart');
+  await set('enabled',false);
+  await waitFor(initial,'disabled after restart');
+  for (const name of ['model','effort','enabled']) await set(name,undefined);
+  checkControls(defaults);
+  await waitFor(initial,'reset to defaults');
+  fs.unlinkSync(file);
+  report.tests.push('model-override-restore');
+}
 
 exports.run = async () => {
   const { KAA_ROOT:root, KAA_TEST_HOME:home, KAA_PHASE:phase, KIRO_HOME:profile } = process.env;
@@ -41,6 +117,10 @@ exports.run = async () => {
     assert.equal(config.inspect().value,'Supervised');
     for (const key of ['policy','hook','journal']) assert.equal(db.read(key),null);
     report.tests.push('opt-out-survives-restart');
+    await checkModelOverride(api,report);
+    assert.ok(paused());
+    assert.equal(config.inspect().value,'Supervised');
+    for (const key of ['policy','hook','journal']) assert.equal(db.read(key),null);
     return finish();
   }
   assert.equal(config.inspect().value,'Autopilot');
@@ -110,5 +190,9 @@ exports.run = async () => {
   assert.equal(db.read('journal'),null);
   assert.ok(paused());
   report.tests.push('new-rule','undo-new-files');
+  await checkModelOverride(api,report);
+  assert.ok(paused());
+  assert.equal(config.inspect().value,'Supervised');
+  for (const key of ['policy','hook','journal']) assert.equal(db.read(key),null);
   finish();
 };

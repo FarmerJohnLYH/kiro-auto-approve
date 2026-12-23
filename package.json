@@ -69,6 +69,104 @@
           "default": false,
           "ignoreSync": true,
           "markdownDescription": "**普通提问自动回复「自行决定」**。启用后写入当前 Kiro 用户目录的提问 Hook 和全局 Steering，影响共享此目录的全部项目与 IDE。仅对后续支持的提问生效，无法提交已经弹出的卡片。取消勾选可删除本插件生成的文件。与自动批准独立。"
+        },
+        "kiroAutoApprove.modelOverride.enabled": {
+          "type": "boolean",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": false,
+          "order": 20,
+          "markdownDescription": "**优先使用下方的默认模型和推理强度**。仅影响此 IDE 用户配置的新建本地 Kiro 会话。通过非公开的宿主偏好接口覆盖 Kiro 上次选择，关闭时还原。可能增加费用。请在卸载前关闭。"
+        },
+        "kiroAutoApprove.modelOverride.model": {
+          "type": "string",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": "auto",
+          "order": 21,
+          "markdownDescription": "**默认模型**。请以 Kiro 聊天模型列表中本账号可用的模型为准。列表为常用 ID，可选 custom 自行填写。",
+          "enum": [
+            "auto",
+            "claude-sonnet-4.5",
+            "claude-haiku-4.5",
+            "claude-sonnet-4.6",
+            "claude-opus-4.6",
+            "claude-opus-4.7",
+            "claude-opus-4.8",
+            "claude-opus-5",
+            "claude-sonnet-5",
+            "claude-sonnet-5.5",
+            "claude-haiku-5.5",
+            "claude-opus-5.5",
+            "gpt-5.6-luna",
+            "gpt-5.6-terra",
+            "gpt-5.6-sol",
+            "deepseek-3.2",
+            "minimax-m2.5",
+            "minimax-m2.1",
+            "glm-5",
+            "qwen3-coder-next",
+            "custom"
+          ],
+          "enumItemLabels": [
+            "Auto · 自动选择",
+            "claude-sonnet-4.5",
+            "claude-haiku-4.5",
+            "claude-sonnet-4.6",
+            "claude-opus-4.6",
+            "claude-opus-4.7",
+            "claude-opus-4.8",
+            "claude-opus-5",
+            "claude-sonnet-5",
+            "claude-sonnet-5.5",
+            "claude-haiku-5.5",
+            "claude-opus-5.5",
+            "gpt-5.6-luna",
+            "gpt-5.6-terra",
+            "gpt-5.6-sol",
+            "deepseek-3.2",
+            "minimax-m2.5",
+            "minimax-m2.1",
+            "glm-5",
+            "qwen3-coder-next",
+            "自定义模型 ID"
+          ]
+        },
+        "kiroAutoApprove.modelOverride.customModelId": {
+          "type": "string",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": "",
+          "order": 22,
+          "markdownDescription": "**自定义模型 ID**。仅当默认模型为 custom 时使用。输入模型 ID，不能填显示名称或密钥。",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9][a-zA-Z0-9_./:+-]{0,127}$"
+        },
+        "kiroAutoApprove.modelOverride.effort": {
+          "type": "string",
+          "scope": "machine",
+          "ignoreSync": true,
+          "default": "inherit",
+          "order": 23,
+          "markdownDescription": "**默认推理强度**。只有模型自身支持的档位才会生效。选择 inherit 时保留 Kiro 原强度。更高强度可能消耗更多额度。",
+          "enum": [
+            "inherit",
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "enumItemLabels": [
+            "沿用 Kiro",
+            "无 · 仅限支持的模型",
+            "低",
+            "中",
+            "高",
+            "很高",
+            "最大"
+          ]
         }
       }
     }
