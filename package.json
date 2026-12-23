@@ -2,7 +2,7 @@
   "name": "kiro-auto-approve",
   "displayName": "Kiro Auto Approve",
   "description": "安装后在可信窗口自动配置 Kiro 用户级审批。可执行命令和修改文件，影响共用此目录的项目。支持还原，强制人工审批仍有效。",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "publisher": "YuanhaoLiu",
   "license": "MIT",
   "repository": {
@@ -96,7 +96,7 @@
           "ignoreSync": true,
           "default": false,
           "order": 20,
-          "markdownDescription": "**优先使用下方的默认模型和推理强度**。仅影响此 IDE 用户配置的新建本地 Kiro 会话。通过非公开的宿主偏好接口覆盖 Kiro 上次选择，关闭时还原。可能增加费用。请在卸载前关闭。"
+          "markdownDescription": "**优先使用下方的默认模型和推理强度**。仅影响此 IDE 用户配置的新建本地 Kiro 会话。通过非公开的宿主偏好接口覆盖 Kiro 上次选择，关闭或卸载时自动恢复原有模型和强度，保留后续手动修改。可能增加费用。"
         },
         "kiroAutoApprove.modelOverride.model": {
           "type": "string",

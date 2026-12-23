@@ -28,8 +28,18 @@ function workbench(page) {
   } catch {return false;}
 }
 function windowMarker(token) {
-  return [...document.querySelectorAll('.part.statusbar [aria-label]')]
-    .some(el=>el.getAttribute('aria-label')==='Kiro Auto Approve '+token);
+  if (!/^[0-9a-f]{32}$/.test(token)) return false;
+  // Monaco registers decoration types via CSSOM insertRule in an empty
+  // style element. Skip static theme sheets and never inspect editor text.
+  const expected='"kaa-window-'+token+'"';
+  for (const style of document.head.querySelectorAll('style:empty')) {
+    if (!style.sheet || style.sheet.disabled) continue;
+    for (const rule of style.sheet.cssRules) {
+      if (/^\.monaco-editor \.ced-[\w-]+::after$/.test(rule.selectorText) &&
+          rule.style?.content===expected) return true;
+    }
+  }
+  return false;
 }
 function chatDocument() {
   return Array.from(document.scripts).some(script => {

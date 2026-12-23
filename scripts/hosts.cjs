@@ -203,7 +203,7 @@ async function main() {
   fs.writeFileSync(join(driver,'package.json'),JSON.stringify({
     name:'kaa-test-driver',publisher:'local',version:'0.0.1',engines:pkg.engines,main:'./main.js',activationEvents:['*']
   }));
-  fs.writeFileSync(join(driver,'main.js'), 'exports.activate = () => {};');
+  fs.copyFileSync(join(root,'test','model-uninstall.cjs'),join(driver,'main.js'));
   const smoke = runTests(registry, driver, 'installed.cjs', profile, join(temp,'smoke.json'), home, 'first');
   function snapshot() {
     return ['settings/permissions.yaml','hooks/kiro-auto-approve.json','kiro-auto-approve/restore-v1.json'].map(rel => {
@@ -232,10 +232,10 @@ async function main() {
   const syntheticRegistry=join(temp,'webview-extensions');
   fs.cpSync(registry,syntheticRegistry,{recursive:true});
   const synthetic = await require("./webview-host.cjs").webviewHost({exe,env:environment(join(temp,"webview-home")),profile:join(temp,"webview-profile"),registry:syntheticRegistry,project,root});
-  runTests(registry,driver,'remove-command.cjs',profile,join(temp,'uninstall.json'),home,'uninstall');
+  const uninstall=runTests(registry,driver,'remove-command.cjs',profile,join(temp,'uninstall.json'),home,'uninstall');
   console.log('IDE post-uninstall',fs.existsSync(join(registry,dir)),fs.existsSync(join(registry,'.obsolete')));
   const removed=runTests(registry,driver,'removed.cjs',profile,join(temp,'removed.json'),home,'removed');
-  const report = JSON.stringify({removed,synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
+  const report = JSON.stringify({uninstall,removed,synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);
   if (process.env.GITHUB_ACTIONS === 'true') fs.writeFileSync(join(root, 'host-result.json'), report + '\n');
 }

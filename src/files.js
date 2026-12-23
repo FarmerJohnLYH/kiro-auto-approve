@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { randomUUID, createHash } = require('node:crypto');
 
 function resolveRoot(home, custom, paths = path) {
   const candidate = custom?.trim();
@@ -21,6 +21,8 @@ const files = {
   hook: ['hooks', 'kiro-auto-approve.json'],
   question: ['hooks', 'kiro-auto-approve-questions.json'],
   steering: ['steering', 'kiro-auto-approve-questions.md'],
+  modelProfiles: ['kiro-auto-approve','model-profiles-'+createHash('sha256')
+    .update(path.resolve(__dirname,'../..')).digest('hex').slice(0,16)+'.json'],
   selection: ['kiro-auto-approve','uninstall-selection.json'],
   paused: ['kiro-auto-approve','paused-v1.json'],
   journal: ['kiro-auto-approve', 'restore-v1.json']

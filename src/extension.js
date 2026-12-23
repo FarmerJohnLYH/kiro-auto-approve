@@ -9,6 +9,7 @@ const { reconcile } = require('./channels');
 const { pause, manual } = require('./startup');
 const { approvalHook, plan, questions, journal } = require('./controller');
 const { createPreferences, selection, syncStable, createMonitor } = require('./models');
+const {rememberProfile,watchRemoval,releaseModel,enabledKey}=require('./model-uninstall');
 const { companion, markWindow } = require('./webview');
 const { questionFiles } = require('./questions');
 
@@ -55,12 +56,10 @@ function activate(context) {
   const root = test ? path.join(test,'.kiro') : resolveRoot(os.homedir(),process.env.KIRO_HOME);
   const db = store(root, dirty);
   const output = ui.createOutputChannel('Kiro Auto Approve');
-  const bar = ui.createStatusBarItem(vscode.StatusBarAlignment.Right, 42);
-  bar.name = 'Kiro Auto Approve';
-  bar.command = prefix + 'menu';
   const log = line => output.appendLine('[' + new Date().toLocaleTimeString() + '] ' + line);
   const subscribe = (...items) => context.subscriptions.push(...items);
-  subscribe(output,bar);
+  subscribe(output);
+  if (process.env.KAA_VIEW_TOKEN) subscribe(markWindow(vscode,config));
   const modelSection = prefix + 'modelOverride';
   let preferences, modelEvents, monitor, closed = false, generation = 0;
   let modelSummary = '模型优先设置 · 关闭';
@@ -81,13 +80,44 @@ function activate(context) {
     modelEvents?.dispose();
     modelEvents = undefined;
   }
-  subscribe({dispose(){ closed = true; stopWatching(); }});
+  let removalWatch,removing=false;
+  subscribe({dispose(){closed=true;stopWatching();removalWatch?.dispose();}});
+  function freezeModel() {
+    removing=true;
+    generation++;
+    stopWatching();
+    removalWatch?.dispose();
+    removalWatch=undefined;
+  }
+  async function closeModel() {
+    const prefs=preferences ?? createPreferences({memento:context.globalState,extensionId:config.id});
+    if(!prefs.hasBackup() && !modelOptions().enabled)return;
+    await releaseModel(prefs,async()=>{
+      if(modelOptions().enabled)await ws.getConfiguration().update(enabledKey,false,vscode.ConfigurationTarget.Global);
+    },log);
+    rememberProfile(db,config.settingsFile,false);
+    modelSummary='模型优先设置 · 关闭';
+  }
+  function watchModelRemoval() {
+    if(removing || removalWatch)return;
+    try {rememberProfile(db,config.settingsFile,true);}
+    catch(e){log('无法记录模型开关路径 '+e.message);}
+    removalWatch=watchRemoval(context.extension,config.settingsFile,()=>{
+      freezeModel();
+      web.stop();
+      void enqueue(closeModel);
+    });
+  }
   async function syncModel(notify) {
-    if (closed || !ws.isTrusted || !config.available()) return;
+    if (closed || removing || !ws.isTrusted || !config.available()) return;
     const options = modelOptions();
     const prefs = adapter();
+    if(options.enabled)watchModelRemoval();
     if (!options.enabled) {
+      removalWatch?.dispose();
+      removalWatch=undefined;
       stopWatching();
+      if(prefs.hasBackup())rememberProfile(db,config.settingsFile,false);
       if (!prefs.hasBackup()) {
         modelSummary = '模型优先设置 · 关闭';
         return;
@@ -128,7 +158,7 @@ function activate(context) {
     return {policy:c.get('permission',true),hook:c.get('hook',true),webview:c.get('webview',true)};
   };
   const syncChannels=explicit=>reconcile(db,config,{...channels(),explicit,edit,log});
-  const web = companion({vscode,context,config,log,update:()=>{if (!closed) inspect();},
+  const web = companion({vscode,context,config,log,
     permissions:()=>{
       const active = !closed && ws.isTrusted && channels().webview;
       const enabled = active && db.read('paused') === null &&
@@ -180,20 +210,12 @@ function activate(context) {
       answer = count === 2;
       if (count === 1 || ws.getConfiguration().get(setting,false) !== answer) {
         issue = true;
-        details.push('提问文件与本机开关不同步。请通过菜单重新开启或关闭。');
+        details.push('提问文件与本机开关不同步。请在扩展设置中重新开启或关闭。');
       }
       details.push('自行决定  ' + count + '/2 个文件匹配');
     } catch (e) { issue = true; details.push(e.message); }
     const mode = policy && hook ? '双通道' : policy ? '权限' : hook ? 'Hook' : '未配置';
     if ((policy || hook) && config.inspect().value !== 'Autopilot') issue = true;
-    bar.text = (issue ? '$(warning) ' : '$(shield) ') + 'Kiro · ' + mode + (answer ? ' · 自决' : '');
-    if (process.env.KAA_VIEW_TOKEN) {
-      bar.accessibilityInformation=undefined;
-      try { if (config.available()) markWindow(vscode,bar); } catch { /* Remain unverified */ }
-      bar.text += ' · Webview';
-    }
-    bar.tooltip = details.join('\n') + '\n显示配置状态，不能证明每个请求都已获批。点击管理。';
-    if (config.available() || issue || policy || hook || answer) bar.show(); else bar.hide();
     return {details,mode,answer,issue};
   }
   let pending = Promise.resolve();
@@ -201,7 +223,7 @@ function activate(context) {
     pending = pending.then(fn).catch(e => {
       log('未完成 ' + e.message);
       void ui.showErrorMessage('Kiro Auto Approve · ' + e.message, '查看详情').then(r=>{if(r) output.show(true);});
-    }).finally(inspect);
+    });
     return pending;
   }
   const run = (name,fn) => subscribe(vscode.commands.registerCommand(prefix+name,()=>enqueue(fn)));
@@ -229,7 +251,7 @@ function activate(context) {
     report();
     const remaining = Object.values(journal(db)?.settings || {}).filter(Boolean);
     if (remaining.length) {
-      void ui.showWarningMessage('已停用。请在卸载前重启另一宿主以恢复 ' + remaining.map(x=>x.key).join('、'));
+      void ui.showWarningMessage('已停用。另一宿主下次启动时将尝试恢复 ' + remaining.map(x=>x.key).join('、'));
     } else {
       void ui.showInformationMessage('已停止自动启用，保留已有用户授权。请新建会话。');
     }
@@ -245,9 +267,17 @@ function activate(context) {
     await require('./remove-options').choose(db,ui,async()=>{
       const action='workbench.extensions.uninstallExtension';
       if (!(await vscode.commands.getCommands()).includes(action)) throw Error('当前宿主不提供卸载命令，请直接使用手动恢复。');
+      freezeModel();
       web.stop();
-      await require('./uninstall').cleanup(root,log,{db,config});
-      await vscode.commands.executeCommand(action,context.extension.id);
+      try {
+        await closeModel();
+        await require('./uninstall').cleanup(root,log,{db,config});
+        await vscode.commands.executeCommand(action,context.extension.id);
+      } catch(e) {
+        removing=false;
+        if(modelOptions().enabled)watchModelRemoval();
+        throw e;
+      }
     });
   }
   run('repairPermissions',async()=>{
@@ -292,21 +322,21 @@ function activate(context) {
         });
     });
   }
-  subscribe(ws.onDidChangeWorkspaceFolders(inspect),ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
+  subscribe(ws.onDidGrantWorkspaceTrust(scheduleStart),ws.onDidChangeConfiguration(e=>{
     if(e.affectsConfiguration(channelSection) && ws.isTrusted && config.available()) {
       if(!channels().webview)web.stop();
       if(e.affectsConfiguration(channelSection+'.permission') || e.affectsConfiguration(channelSection+'.hook'))
         void enqueue(async()=>{const r=await syncChannels(true);if(r.status==='changed') report();});
     }
-    if (e.affectsConfiguration(modelSection)) {
+    if (!removing && e.affectsConfiguration(modelSection)) {
+      if(modelOptions().enabled)watchModelRemoval();
       generation++;
       writes = [];
       void enqueue(()=>syncModel(true));
     }
     if (e.affectsConfiguration(setting)) void enqueue(()=>switchQuestions(ws.getConfiguration().get(setting,false)));
-    else if (e.affectsConfiguration(config.key)) inspect();
-  }),vscode.extensions.onDidChange(()=>{inspect();scheduleStart();}),ui.onDidChangeWindowState(s=>{if(s.focused) inspect();}));
-  inspect();
+  }),vscode.extensions.onDidChange(scheduleStart));
+  if (modelOptions().enabled) watchModelRemoval();
   scheduleStart();
   // Test driver is available only to explicitly launched extension tests with a private home.
   if (test) return {

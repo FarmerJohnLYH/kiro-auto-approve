@@ -16,12 +16,27 @@ function workspace(ws) {
   const list=ws.workspaceFolders;
   if (ws.isTrusted && list?.length===1 && list[0].uri.scheme==='file' && !ws.workspaceFile) return list[0].uri.fsPath;
 }
-function markWindow(vscode,bar) {
-  const token=process.env.KAA_VIEW_TOKEN, folder=workspace(vscode.workspace);
-  if (!token || !/^[0-9a-f]{32}$/.test(token) || vscode.env.remoteName || !folder) return;
-  if (process.env.KAA_VIEW_WORKSPACE===folderStamp(folder)) {
-    bar.accessibilityInformation={label:'Kiro Auto Approve '+token};
+// Bind the isolated renderer to this trusted extension host without adding UI.
+// Registration creates a window-local CSS rule. We never apply it to any range.
+function markWindow(vscode,config,env=process.env) {
+  const {KAA_VIEW_TOKEN:token,KAA_VIEW_WORKSPACE:stamp}=env;
+  if (!/^[0-9a-f]{32}$/.test(token) || !/^[0-9a-f]{64}$/.test(stamp) || vscode.env.remoteName)
+    return {dispose(){}};
+  const ws=vscode.workspace;
+  let proof;
+  function refresh() {
+    proof?.dispose();
+    proof=undefined;
+    try {
+      const folder=workspace(ws);
+      if (!folder || !config.available() || folderStamp(folder)!==stamp) return;
+      proof=vscode.window.createTextEditorDecorationType({after:{contentText:'kaa-window-'+token}});
+    } catch { /* No proof, no scans. */ }
   }
+  const events=[ws.onDidChangeWorkspaceFolders(refresh),ws.onDidGrantWorkspaceTrust(refresh),
+    vscode.extensions.onDidChange(refresh)];
+  refresh();
+  return {dispose(){for(const event of events)event.dispose();proof?.dispose();}};
 }
 function location(vscode) {
   if (process.platform!=='darwin') return process.execPath;
@@ -30,13 +45,12 @@ function location(vscode) {
   if (!name) throw Error('未识别当前 macOS 编辑器的可执行文件。');
   return path.join(bin,name);
 }
-function companion({vscode,context,config,log,permissions,update}) {
+function companion({vscode,context,config,log,permissions}) {
   let state='idle',worker,timer,ledger=createLedger();
   function set(to) {
     state=to;
     if (to==='failed') void vscode.window.showWarningMessage('Kiro Auto Approve · 界面适配失败。原有权限配置仍保留，请查看输出。');
     log('Webview · '+phases[to]);
-    update();
   }
   function summary() {
     const s=ledger.snapshot();

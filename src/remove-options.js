@@ -29,7 +29,7 @@ async function choose(db,ui,uninstall) {
   if(!picked)return;
   const keep=keys.filter(k=>!picked.some(item=>item.key===k));
   const detail=keep.length?'以下项目将保留，卸载后仍可能自动执行操作。\n'+keep.map(k=>labels[k]).join('\n'):'回退全部插件管理的审批设置。';
-  if(!await ui.showWarningMessage('确认卸载 Kiro Auto Approve？',{modal:true,detail:detail+'\n卸载后请完全退出并重启 IDE。'},'确认卸载'))return;
+  if(!await ui.showWarningMessage('确认卸载 Kiro Auto Approve？',{modal:true,detail:detail+'\n卸载会自动关闭模型覆盖并恢复原有偏好。卸载后请完全退出并重启 IDE。'},'确认卸载'))return;
   if(snapshot(db).stamp!==stamp)throw Error('配置已变化，请重新选择。');
   const raw=JSON.stringify({stamp,keep});
   db.write('selection',db.read('selection'),raw);

@@ -67,6 +67,10 @@ async function exercise(browser,probe,exists) {
       // 'onStartupFinished' may run after a test Webview is mounted.
       await page.waitForFunction(windowMarker,{timeout:25000,polling:250},probe);
       proof.marker=await page.evaluate(windowMarker,probe);
+      assert.equal(await page.evaluate(windowMarker,probe.replace(/^./,ch=>ch==='0'?'1':'0')),false);
+      proof.noStatusBarItem=await page.evaluate(()=>![...document.querySelectorAll('.part.statusbar [aria-label]')]
+        .some(el=>el.getAttribute('aria-label')?.startsWith('Kiro Auto Approve')));
+      assert.ok(proof.noStatusBarItem,'An extension status item is still present');
       proof.otherOwnerExcluded=!owned(frame,'kiro.kiroagent') && !owned(frame,'kiro.kiro-for-vscode');
       proof.otherScriptExcluded=!await frame.evaluate(chatDocument).catch(()=>true);
       await frame.evaluate(()=>window.__kaaOwnTest.finish());

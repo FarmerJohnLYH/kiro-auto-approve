@@ -6,13 +6,20 @@ exports.run=async()=>{
   assert.equal(path.dirname(out),root);
   assert.equal(dir,path.join(root,'home','.kiro'));
   assert.ok(!vscode.extensions.getExtension('YuanhaoLiu.kiro-auto-approve'));
+  const {readModel,digest,checkpoint,flags}=await require('./model-uninstall.cjs').probe(root);
+  const expected=fs.readFileSync(checkpoint,'utf8');
+  assert.match(expected,/^[a-f0-9]{64}$/);
+  const disabled=()=>flags().every(v=>v===undefined || v===false);
   const key=(host==='kiro'?'kiroAgent':'kiroExtension')+'.agentAutonomy';
   const remaining=['settings/permissions.yaml','hooks/kiro-auto-approve.json','kiro-auto-approve/restore-v1.json'];
   const ready=()=>!remaining.some(name=>fs.existsSync(path.join(dir,name))) &&
     fs.existsSync(path.join(dir,'kiro-auto-approve/paused-v1.json')) &&
     vscode.workspace.getConfiguration().inspect(key)?.globalValue==='Supervised';
   const deadline=Date.now()+35000;
-  while(!ready() && Date.now()<deadline)await new Promise(r=>setTimeout(r,250));
+  while(Date.now()<deadline && (!ready() || !disabled() || digest(await readModel())!==expected))await new Promise(r=>setTimeout(r,250));
   assert.ok(ready(),'Uninstall rollback incomplete: '+remaining.filter(name=>fs.existsSync(path.join(dir,name))).join(',')+' '+vscode.workspace.getConfiguration().get(key));
-  fs.writeFileSync(out,JSON.stringify({phase:'removed',ok:true,restored:'Supervised',hookRemoved:true,policyRemoved:true}),{flag:'wx'});
+  assert.ok(disabled(),'Model override flag remained enabled after uninstall (disk, global, effective): '+JSON.stringify(flags()));
+  assert.equal(digest(await readModel()),expected,'Native Kiro model or effort remained changed after uninstall');
+  fs.unlinkSync(checkpoint);
+  fs.writeFileSync(out,JSON.stringify({phase:'removed',ok:true,modelOverrideDisabled:true,nativeModelAndEffortRestored:true,restored:'Supervised',hookRemoved:true,policyRemoved:true}),{flag:'wx'});
 };

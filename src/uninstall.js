@@ -7,6 +7,7 @@ const {randomUUID} = require('node:crypto');
 const json = require('jsonc-parser');
 const {store,resolveRoot,writeWithRetry} = require('./files');
 const {journal,restore,encodeJournal} = require('./controller');
+const {enabledKey,profilePaths,rememberProfile}=require('./model-uninstall');
 const {questionFiles} = require('./questions');
 
 function defaultFile(key) {
@@ -41,7 +42,7 @@ function settingsAdapter(row) {
   }
   return {key,inspect:read,update(value) {
     const old=read();
-    if (old.global!=='Autopilot') throw Error('已保留外部修改');
+    if (old.global!==(key===enabledKey?true:'Autopilot')) throw Error('已保留外部修改');
     const next=old.bom+json.applyEdits(old.text,json.modify(old.text,[key],value,{}));
     const tmp=file+'.'+randomUUID()+'.tmp';
     try {
@@ -55,6 +56,20 @@ function settingsAdapter(row) {
 async function cleanup(root,log=console.log,active) {
   const db=active?.db ?? store(root);
   const issues=[];
+  // An inactive editor has no preference service. Still turn off the machine
+  // switch so a later reinstall never enforces a stale model preference.
+  if(!active) {
+    try {
+      for(const file of profilePaths(db).files) {
+        try {
+          const pref=settingsAdapter({file,key:enabledKey});
+          if(pref.inspect().global===true)pref.update(false);
+          if(pref.inspect().global===true)throw Error('模型开关仍开启');
+          rememberProfile(db,file,false);
+        } catch(e){issues.push(e.message);}
+      }
+    } catch(e){issues.push(e.message);}
+  }
   let saved;
   try {saved=journal(db);} catch(e){issues.push(e.message);}
   const files=questionFiles();
