@@ -1,0 +1,7 @@
+**/*
+!dist/extension.js
+!package.json
+!README.md
+!LICENSE
+!THIRD_PARTY_NOTICES.txt
+!CHANGELOG.md

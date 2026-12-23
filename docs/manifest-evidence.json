@@ -1,0 +1,314 @@
+[
+  {
+    "arch": "win32-x64",
+    "host": "Kiro IDE",
+    "release": "1.7.76",
+    "source": "https://prod.download.desktop.kiro.dev/releases/stable/win32-x64/signed/1.7.76/kiro-ide-1.7.76-stable-win32-x64.exe",
+    "extensionId": "kiro.kiroAgent",
+    "extensionVersion": "1.1.1565",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.106.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "0d2d8faaad9db7fea03332ee51604d4eea5789dc968ace4a7c42b9e466863c0b",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "win32-x64",
+    "host": "Kiro for VS Code",
+    "release": "1.7.76",
+    "source": "https://open-vsx.org/api/kiro/kiro-for-vscode/win32-x64/1.7.76/file/package.json",
+    "extensionId": "kiro.kiro-for-vscode",
+    "extensionVersion": "1.7.76",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.145.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "25676ab7c90f2d9811d61d239e88ef70491cd5e7df6fddc5006e00d1176cca2f",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "win32-arm64",
+    "host": "Kiro IDE",
+    "release": "1.7.76",
+    "source": "https://prod.download.desktop.kiro.dev/releases/stable/win32-arm64/signed/1.7.76/kiro-ide-1.7.76-stable-win32-arm64.exe",
+    "extensionId": "kiro.kiroAgent",
+    "extensionVersion": "1.1.1565",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.106.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "0d2d8faaad9db7fea03332ee51604d4eea5789dc968ace4a7c42b9e466863c0b",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "win32-arm64",
+    "host": "Kiro for VS Code",
+    "release": "1.7.76",
+    "source": "https://open-vsx.org/api/kiro/kiro-for-vscode/win32-arm64/1.7.76/file/package.json",
+    "extensionId": "kiro.kiro-for-vscode",
+    "extensionVersion": "1.7.76",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.145.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "25676ab7c90f2d9811d61d239e88ef70491cd5e7df6fddc5006e00d1176cca2f",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "linux-x64",
+    "host": "Kiro IDE",
+    "release": "1.7.76",
+    "source": "https://prod.download.desktop.kiro.dev/releases/stable/linux-x64/signed/1.7.76/tar/kiro-ide-1.7.76-stable-linux-x64.tar.gz",
+    "extensionId": "kiro.kiroAgent",
+    "extensionVersion": "1.1.1565",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.106.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "0d2d8faaad9db7fea03332ee51604d4eea5789dc968ace4a7c42b9e466863c0b",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "linux-x64",
+    "host": "Kiro for VS Code",
+    "release": "1.7.76",
+    "source": "https://open-vsx.org/api/kiro/kiro-for-vscode/linux-x64/1.7.76/file/package.json",
+    "extensionId": "kiro.kiro-for-vscode",
+    "extensionVersion": "1.7.76",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.145.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "25676ab7c90f2d9811d61d239e88ef70491cd5e7df6fddc5006e00d1176cca2f",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "linux-arm64",
+    "host": "Kiro IDE",
+    "release": "1.7.76",
+    "source": "https://prod.download.desktop.kiro.dev/releases/stable/linux-arm64/signed/1.7.76/tar/kiro-ide-1.7.76-stable-linux-arm64.tar.gz",
+    "extensionId": "kiro.kiroAgent",
+    "extensionVersion": "1.1.1565",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.106.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "0d2d8faaad9db7fea03332ee51604d4eea5789dc968ace4a7c42b9e466863c0b",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "linux-arm64",
+    "host": "Kiro for VS Code",
+    "release": "1.7.76",
+    "source": "https://open-vsx.org/api/kiro/kiro-for-vscode/linux-arm64/1.7.76/file/package.json",
+    "extensionId": "kiro.kiro-for-vscode",
+    "extensionVersion": "1.7.76",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.145.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "25676ab7c90f2d9811d61d239e88ef70491cd5e7df6fddc5006e00d1176cca2f",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "darwin-x64",
+    "host": "Kiro IDE",
+    "release": "1.7.76",
+    "source": "https://prod.download.desktop.kiro.dev/releases/stable/darwin-x64/signed/1.7.76/kiro-ide-1.7.76-stable-darwin-x64.zip",
+    "extensionId": "kiro.kiroAgent",
+    "extensionVersion": "1.1.1565",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.106.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "0d2d8faaad9db7fea03332ee51604d4eea5789dc968ace4a7c42b9e466863c0b",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "darwin-x64",
+    "host": "Kiro for VS Code",
+    "release": "1.7.76",
+    "source": "https://open-vsx.org/api/kiro/kiro-for-vscode/darwin-x64/1.7.76/file/package.json",
+    "extensionId": "kiro.kiro-for-vscode",
+    "extensionVersion": "1.7.76",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.145.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "25676ab7c90f2d9811d61d239e88ef70491cd5e7df6fddc5006e00d1176cca2f",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "darwin-arm64",
+    "host": "Kiro IDE",
+    "release": "1.7.76",
+    "source": "https://prod.download.desktop.kiro.dev/releases/stable/darwin-arm64/signed/1.7.76/kiro-ide-1.7.76-stable-darwin-arm64.zip",
+    "extensionId": "kiro.kiroAgent",
+    "extensionVersion": "1.1.1565",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.106.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "0d2d8faaad9db7fea03332ee51604d4eea5789dc968ace4a7c42b9e466863c0b",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  },
+  {
+    "arch": "darwin-arm64",
+    "host": "Kiro for VS Code",
+    "release": "1.7.76",
+    "source": "https://open-vsx.org/api/kiro/kiro-for-vscode/darwin-arm64/1.7.76/file/package.json",
+    "extensionId": "kiro.kiro-for-vscode",
+    "extensionVersion": "1.7.76",
+    "extensionKind": [
+      "workspace"
+    ],
+    "engines": {
+      "vscode": "^1.145.0",
+      "node": "^24.18.0"
+    },
+    "manifestSha256": "25676ab7c90f2d9811d61d239e88ef70491cd5e7df6fddc5006e00d1176cca2f",
+    "commands": [
+      "kiroAgent.openPermissionsUser",
+      "kiroAgent.openPermissionsWorkspace",
+      "kiroAgent.permissionsMode.setApproveDefault",
+      "kiroAgent.permissionsMode.setApproveDefaultWorkspace",
+      "kiroAgent.approveForMe.enableWorkspace",
+      "kiroAgent.approveForMe.enable",
+      "kiroAgent.approveForMe.disableWorkspace",
+      "kiroAgent.approveForMe.disable"
+    ]
+  }
+]

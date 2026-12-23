@@ -1,0 +1,88 @@
+{
+  "name": "kiro-auto-approve",
+  "displayName": "Kiro Auto Approve",
+  "description": "为 Kiro IDE 和 Kiro for VS Code 配置 Autopilot 与 allow-all，支持变更预览、自动回退和还原。",
+  "version": "0.1.0",
+  "publisher": "YuanhaoLiu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve.git"
+  },
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "kiro",
+    "approval",
+    "autopilot",
+    "permissions"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "kiroAutoApprove.enable",
+        "category": "Kiro Auto Approve",
+        "title": "启用自动批准 / Enable"
+      },
+      {
+        "command": "kiroAutoApprove.restore",
+        "category": "Kiro Auto Approve",
+        "title": "恢复原设置 / Restore"
+      },
+      {
+        "command": "kiroAutoApprove.status",
+        "category": "Kiro Auto Approve",
+        "title": "查看权限与变更记录 / Inspect"
+      },
+      {
+        "command": "kiroAutoApprove.menu",
+        "category": "Kiro Auto Approve",
+        "title": "管理自动批准 / Manage"
+      }
+    ],
+    "configuration": {
+      "title": "Kiro Auto Approve",
+      "properties": {
+        "kiroAutoApprove.answerQuestions": {
+          "type": "boolean",
+          "scope": "machine",
+          "default": false,
+          "ignoreSync": true,
+          "markdownDescription": "**普通提问自动回复「自行决定」**。启用后写入当前 Kiro 用户目录的提问 Hook 和全局 Steering，影响共享此目录的全部项目与 IDE。仅对后续支持的提问生效，无法提交已经弹出的卡片。取消勾选可删除本插件生成的文件。与自动批准独立。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.js --bundle --platform=node --target=node20 --external:vscode --outfile=dist/extension.js --legal-comments=eof",
+    "test": "npm run build && node --test test/*.test.js",
+    "package": "npm run build && vsce package --no-dependencies --out kiro-auto-approve-0.1.0.vsix",
+    "test:ide": "node scripts/hosts.cjs"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2"
+  }
+}

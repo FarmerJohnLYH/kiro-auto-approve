@@ -1,0 +1,179 @@
+'use strict';
+
+const vscode = require('vscode');
+const os = require('node:os');
+const path = require('node:path');
+const { store, resolveRoot } = require('./files');
+const { planPolicy } = require('./policy');
+const { approvalHook, plan, apply, restore, questions, journal } = require('./controller');
+const { questionFiles } = require('./questions');
+
+const ws = vscode.workspace, ui = vscode.window;
+const prefix = 'kiroAutoApprove.';
+const setting = prefix + 'answerQuestions';
+const risk = '会影响此用户目录下的所有项目及共用该目录的 IDE、CLI。Kiro 可执行命令、删除文件、访问项目外数据、调用 MCP 并产生费用。仅在可信、隔离的环境使用。强制人工确认与禁止规则仍有效。卸载前请先恢复。';
+
+function hostConfig() {
+  const ide = /kiro/i.test(vscode.env.appName);
+  const id = ide ? 'kiro.kiroAgent' : 'kiro.kiro-for-vscode';
+  const key = (ide ? 'kiroAgent' : 'kiroExtension') + '.agentAutonomy';
+  return {
+    key, id, available: () => !!vscode.extensions.getExtension(id),
+    inspect: () => ({ value:ws.getConfiguration().get(key), global:ws.getConfiguration().inspect(key)?.globalValue }),
+    update: value => ws.getConfiguration().update(key,value,vscode.ConfigurationTarget.Global)
+  };
+}
+
+function canonical(s) { return process.platform === 'linux' ? s : s.toLowerCase(); }
+function dirty(file) {
+  return ws.textDocuments.some(d => d.isDirty && canonical(d.uri.fsPath) === canonical(file));
+}
+
+async function edit(file, before, after) {
+  // A URI must match the workspace host (including SSH).
+  const folder = ws.workspaceFolders?.[0]?.uri;
+  const local = vscode.Uri.file(file);
+  const uri = folder?.scheme === 'vscode-remote' ? folder.with({path:local.path}) : local;
+  const doc = await ws.openTextDocument(uri);
+  if (doc.isDirty || doc.getText() !== before || before.startsWith('\uFEFF')) return;
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(doc.uri, new vscode.Range(doc.positionAt(0),doc.positionAt(before.length)), after);
+  if (await ws.applyEdit(edit) && doc.getText() === after) await doc.save();
+}
+
+function activate(context) {
+  const config = hostConfig();
+  const test = context.extensionMode === vscode.ExtensionMode.Test && process.env.KAA_TEST_HOME;
+  const root = test ? path.join(test,'.kiro') : resolveRoot(os.homedir(),process.env.KIRO_HOME);
+  const db = store(root, dirty);
+  const output = ui.createOutputChannel('Kiro Auto Approve');
+  const bar = ui.createStatusBarItem(vscode.StatusBarAlignment.Right, 42);
+  bar.name = 'Kiro Auto Approve';
+  bar.command = prefix + 'menu';
+  const log = line => output.appendLine('[' + new Date().toLocaleTimeString() + '] ' + line);
+  const subscribe = (...items) => context.subscriptions.push(...items);
+  subscribe(output,bar);
+  function requireHost() {
+    if (!ws.isTrusted) throw Error('请先在可信工作区启用。');
+    if (!config.available()) throw Error('当前窗口未找到 ' + config.id + '。请在 Kiro 所在的扩展宿主安装和启用插件。');
+  }
+  function inspect() {
+    const details = [vscode.env.appName + ' · ' + (vscode.env.remoteName || '本地') + ' · ' + process.platform,root];
+    let policy = false, hook = false, answer = false, issue = false;
+    if (!config.available()) details.push('未找到 ' + config.id);
+    details.push(config.key + ' = ' + (config.inspect().value ?? '未知'));
+    try {
+      const saved = journal(db);
+      if (saved) {
+        details.push('还原备份 ' + db.name('journal'));
+        for (const [key,v] of Object.entries(saved.changes)) {
+          if (db.read(key) !== v.after) { issue=true; details.push('与备份记录不符 ' + db.name(key)); }
+        }
+      }
+      const p = planPolicy(db.read('policy'));
+      policy = p.already;
+      details.push(db.name('policy') + '  ' + (policy ? '已含全量允许策略' : '无全量允许策略') +
+        '，ask ' + p.asks + '，deny ' + p.denies);
+      hook = db.read('hook') === approvalHook();
+      details.push(db.name('hook') + '  ' + (hook ? '已配置普通授权代答' : '未配置本插件的授权 Hook'));
+      const files = questionFiles();
+      const count = Object.entries(files).filter(([k,s])=>db.read(k)===s).length;
+      answer = count === 2;
+      if (count === 1 || ws.getConfiguration().get(setting,false) !== answer) {
+        issue = true;
+        details.push('提问文件与本机开关不同步。请通过菜单重新开启或关闭。');
+      }
+      details.push('自行决定  ' + count + '/2 个文件匹配');
+    } catch (e) { issue = true; details.push(e.message); }
+    const mode = policy && hook ? '双通道' : policy ? '权限' : hook ? 'Hook' : '未配置';
+    if ((policy || hook) && config.inspect().value !== 'Autopilot') issue = true;
+    bar.text = (issue ? '$(warning) ' : '$(shield) ') + 'Kiro · ' + mode + (answer ? ' · 自决' : '');
+    bar.tooltip = details.join('\n') + '\n显示配置状态，不能证明每个请求都已获批。点击管理。';
+    if (config.available() || issue || policy || hook || answer) bar.show(); else bar.hide();
+    return {details,mode,answer,issue};
+  }
+  let pending = Promise.resolve();
+  function enqueue(fn) {
+    pending = pending.then(fn).catch(e => {
+      log('未完成 ' + e.message);
+      void ui.showErrorMessage('Kiro Auto Approve · ' + e.message, '查看详情').then(r=>{if(r) output.show(true);});
+    }).finally(inspect);
+    return pending;
+  }
+  const run = (name,fn) => subscribe(vscode.commands.registerCommand(prefix+name,()=>enqueue(fn)));
+  function report() {
+    for (const line of inspect().details) log(line);
+    log('配置供新会话使用。若版本未热加载，请重载窗口。受保护路径、组织策略及沙箱网络限制仍生效。');
+    output.show(true);
+  }
+  async function enable() {
+    requireHost();
+    const mode = await ui.showQuickPick([
+      {label:'双通道（推荐）',description:'优先使用权限规则，仍需普通确认时由 Hook 代答',id:'both'},
+      {label:'仅权限规则',description:'保留原本的 ask 提示，不创建 Hook',id:'policy'},
+      {label:'仅审批 Hook',description:'不修改 permissions.yaml，普通 ask 自动代答',id:'hook'}
+    ],{title:'Kiro Auto Approve · 选择自动批准方式',ignoreFocusOut:true});
+    if (!mode) return;
+    const preview = plan(db,mode.id,config);
+    const detail = [risk,...preview.lines,'备份位置 ' + db.name('journal')].join('\n\n');
+    const ok = await ui.showWarningMessage('启用 Kiro 用户级自动批准？',{modal:true,detail},'确认启用');
+    if (!ok) return;
+    requireHost();
+    preview.lines.forEach(log);
+    await apply(db,config,preview,edit,log);
+    report();
+    void ui.showInformationMessage('Kiro · 已处理' + mode.label + '。请新建会话。实际变更见输出。');
+  }
+  async function rollback() {
+    if (!journal(db)) return report();
+    const ok = await ui.showWarningMessage('恢复本插件改动的审批配置？',{modal:true,detail:
+      '将从 ' + db.name('journal') + ' 还原。保留外部修改及独立的“自行决定”设置。'},'恢复原设置');
+    if (!ok) return;
+    await restore(db,config,log);
+    report();
+    void ui.showInformationMessage('已恢复审批配置，请新建会话。');
+  }
+  function switchQuestions(value) {
+    if (value) requireHost();
+    questions(db,value,log);
+    log('普通提问“自行决定”' + (value ? '已配置' : '已关闭'));
+    if (!test) void ui.showInformationMessage('“自行决定”' + (value?'已配置':'已关闭') +
+      '，仅适用于后续支持的提问。' + db.name('question') + ' 和 ' + db.name('steering'));
+  }
+  run('enable',enable);
+  run('restore',rollback);
+  run('status',report);
+  run('menu',async()=>{
+    const {mode,answer} = inspect();
+    const item = await ui.showQuickPick([
+      {label:'$(play) 启用自动批准',fn:enable},
+      {label:'$(history) 恢复原审批设置',fn:rollback},
+      {label:'$(settings-gear) 普通提问 · 自行决定',description:'打开设置',fn:()=>vscode.commands.executeCommand('workbench.action.openSettings','@id:'+setting)},
+      {label:answer ? '$(close) 关闭自行决定' : '$(comment-discussion) 开启自行决定',description:'全局提问 Hook 与 Steering',fn:async()=>{
+        if (ws.getConfiguration().get(setting,false) === !answer) switchQuestions(!answer);
+        else await ws.getConfiguration().update(setting,!answer,vscode.ConfigurationTarget.Global);
+      }},
+      {label:'$(list-unordered) 查看配置与变更记录',fn:report}
+    ],{title:'Kiro Auto Approve · ' + mode,ignoreFocusOut:true});
+    if (item) await item.fn();
+  });
+  subscribe(ws.onDidChangeConfiguration(e=>{
+    if (e.affectsConfiguration(setting)) void enqueue(()=>switchQuestions(ws.getConfiguration().get(setting,false)));
+    else if (e.affectsConfiguration(config.key)) inspect();
+  }),vscode.extensions.onDidChange(inspect),ui.onDidChangeWindowState(s=>{if(s.focused) inspect();}));
+  inspect();
+  // Test driver is available only to explicitly launched extension tests with a private home.
+  if (test) return {
+    config,db,inspect,settle:()=>pending,
+    async enable(mode,failEditor=false) {
+      requireHost();
+      const p=plan(db,mode,config);
+      const events=[];
+      await apply(db,config,p,failEditor?async()=>{throw Error('test');}:edit,s=>events.push(s));
+      return events;
+    },
+    restore:()=>restore(db,config,log)
+  };
+}
+
+module.exports = { activate };
