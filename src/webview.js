@@ -23,7 +23,7 @@ function markWindow(vscode,bar) {
     bar.accessibilityInformation={label:'Kiro Auto Approve '+token};
   }
 }
-function location(vscode,owner) {
+function location(vscode) {
   if (process.platform!=='darwin') return process.execPath;
   const bin=path.resolve(vscode.env.appRoot,'../../MacOS');
   const name=fs.readdirSync(bin).find(name=>/^(?:Electron|Kiro|Code|Visual Studio Code)$/i.test(name));
@@ -34,6 +34,7 @@ function companion({vscode,context,config,log,permissions,update}) {
   let state='idle',worker,timer,ledger=createLedger();
   function set(to) {
     state=to;
+    if (to==='failed') void vscode.window.showWarningMessage('Kiro Auto Approve · 界面适配失败。原有权限配置仍保留，请查看输出。');
     log('Webview · '+phases[to]);
     update();
   }
@@ -57,7 +58,7 @@ function companion({vscode,context,config,log,permissions,update}) {
     if (!project || vscode.env.remoteName || process.env.KAA_VIEW_TOKEN)
       throw Error('请在已信任的本地单文件夹主窗口中启动。');
     const owner=config.id.toLowerCase();
-    const exe=location(vscode,owner);
+    const exe=location(vscode);
     const registry=path.dirname(context.extensionPath);
     const stamp=folderStamp(project);
     const token=randomBytes(16).toString('hex');

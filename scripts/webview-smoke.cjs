@@ -9,11 +9,44 @@ const path = require('node:path');
 const puppeteer = require('puppeteer-core');
 const {fixture} = require('../test/webview-fixtures.cjs');
 const {createInspector} = require('../src/webview-dom');
+const {createLedger} = require('../src/webview-stats');
 
 const both = {approve:true,answer:true};
 const onlyApprove = {approve:true,answer:false};
 const onlyAnswer = {approve:false,answer:true};
 const cases = [
+  ...[false,true].map(interrupted=>[interrupted?'transient approval gap':'native pending then policy denial','deny',both,[],'deny',{
+    before:pass=>{
+      const main=document.querySelector('main');
+      if (pass===0) main.replaceChildren();
+      if (pass===1) main.innerHTML='<div class="tool-call-view"><span class="agent-icon-pending"></span></div>';
+      if (pass===2) {
+        const tool=main.firstElementChild;
+        if (main.dataset.interrupt==='true') {
+          tool.dataset.pendingApproval='true';
+          delete tool.dataset.pendingApproval;
+        }
+        tool.innerHTML='<div class="policy-denial"><span class="policy-denial-blocked">Blocked</span></div>';
+      }
+    },
+    interrupt:interrupted,
+    check:frames=>{
+      const ledger=createLedger();
+      frames.flat().forEach(ledger.record);
+      assert.equal(ledger.snapshot().directDenied,interrupted?0:1);
+      assert.equal(ledger.snapshot().deniedUnverified,interrupted?1:0);
+    }
+  }]),
+  ['changed question before send','question',both,[],'question',{
+    filled:true,
+    before:pass=>{ if (pass===1) document.querySelector('.kiro-user-input-question').textContent='A different question'; }
+  }],
+  ['late response after cancellation','allow',[onlyAnswer,both,both],[],'button',{
+    before:pass=>{ if (pass===1) document.querySelector('.permission-request').dataset.status='cancelled'; }
+  }],
+  ['two identical commands, separate IDs','allow',both,['allow-once','allow-once'],'clicked',{
+    before:pass=>{ document.querySelector('.permission-request').dataset.requestId=pass===0?'first':'second'; }
+  }],
   ['ordinary approval','allow',both,['allow-once'],'clicked'],
   ['approval disabled','allow',onlyAnswer,[]],
   ['supervised changes','supervised',both,['accept'],'clicked'],
@@ -106,6 +139,7 @@ async function testCase(context, [name,kind,options,clicks,expected,steps={}]) {
         if (button === submit) result.validReply = field?.value === '自行决定';
       },true);
     });
+    if (steps.interrupt) await page.evaluate(()=>{document.querySelector('main').dataset.interrupt='true';});
     const handle = await page.evaluateHandle(createInspector);
     const observed = new Set();
     const frames = [];

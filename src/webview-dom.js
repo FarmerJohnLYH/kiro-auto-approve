@@ -5,7 +5,20 @@
 // for both the desktop driver and the isolated Webview regression suite.
 function createInspector() {
   const nodes = new WeakMap(), byRequest = new Map(), active = new Map();
-  let next = 0, last = 0;
+  let next = 0, last = 0, observer, expires;
+  // Record short-lived prompts even between scans. The observer only marks
+  // ambiguous periods. It never chooses, submits or persists content.
+  const observed = new WeakSet();
+  let gap=false;
+  const approvalUI='.permission-request,.kiro-supervised-bulk-actions,[data-pending-approval=true]';
+  function changes(records) {
+    for (const change of records) {
+      if (change.attributeName==='data-pending-approval') gap=true;
+      for (const n of change.addedNodes) {
+        if (n.nodeType===1 && (n.matches(approvalUI) || n.querySelector(approvalUI))) gap=true;
+      }
+    }
+  }
   const exclude = 'pre,code,a,form,[contenteditable=true],.agent-message-markdown,.kiro-chat-message-markdown,.agent-message-body,.tool-result,.tool-output,.markdown-body,[data-history=true],[role=dialog]';
   const blocked = '[disabled],[inert],[aria-hidden=true],[aria-disabled=true],[hidden],[data-status=cancelled],[data-status=expired],[data-status=closed],[data-status=completed]';
   const auth = /\b(?:auth(?:enticate|orize|orization|entication)?|login|log in|sign[ -]?in|password|passcode|secret|credential|otp|mfa|2fa|verification code|access token|api key|human.only|manual (?:approval|confirmation) only|requires? human|administrator privileges|workspace trust)\b|登录|验证[码身]|密码|密钥|令牌|人工确认|仅限本人|管理员权限|工作区信任/i;
@@ -39,26 +52,41 @@ function createInspector() {
     const emit = (row,kind) => {
       if (!row.seen.has(kind)) { row.seen.add(kind); events.push({id:row.id,kind}); }
     };
+    if (!observer) {
+      observer = new MutationObserver(changes);
+      observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['data-pending-approval']});
+    }
+    clearTimeout(expires);
+    expires=setTimeout(()=>{observer.disconnect(); observer=null; gap=true;},3000);
+    const uncertain=gap || document.hidden || !!document.querySelector(approvalUI) || (last && now-last>2000);
+    gap=false;
     // Native terminal signals only. No substring matches on agent output.
     // An already-rendered denial has no button history and stays unverified.
     for (const tool of document.querySelectorAll('.tool-call-view')) {
       if (tool.closest(exclude)) continue;
       const state = tool.dataset.status;
       const pending = tool.dataset.pendingApproval === 'true';
-      const denied = tool.querySelector('.safety-denial .safety-denial-blocked') ||
+      const first = !observed.has(tool);
+      observed.add(tool);
+      const live = tool.querySelector('.agent-icon-pending,.agent-icon-inProgress');
+      const denied = tool.querySelector('.policy-denial .policy-denial-blocked,.safety-denial .safety-denial-blocked') ||
         (state === 'failed' && /^(?:Denied by policy|策略拒绝)$/i.test(label(one(tool,':scope > .tool-call-status'))));
-      if (!denied && !pending && !['running','started','approved','timeout','timed-out'].includes(state)) continue;
+      if (!denied && !pending && !live && !['running','started','approved','timeout','timed-out'].includes(state)) continue;
       const row = entry(tool);
       if (pending) row.pending = true;
-      if (state === 'running' || state === 'started') {
-        if (tool.dataset.toolCallId && last && !row.pending && !row.seen.has('deny')) emit(row,'tracked');
+      if (!denied && (live || state === 'running' || state === 'started')) {
+        // Released builds can omit request IDs. For these, only a new native
+        // pending node that survives to a denial provides continuous history.
+        if (last && !row.pending && !row.seen.has('deny') &&
+          (tool.dataset.toolCallId || (live && first && live.matches('.agent-icon-pending')))) emit(row,'tracked');
         current.set(row.id,row);
       }
-      if (last && now-last>2000 || pending || row.pending || !visible(tool)) emit(row,'unknown');
+      if (uncertain || row.pending || !visible(tool)) emit(row,'unknown');
       if (denied) emit(row,'deny');
       if (state === 'approved' && !denied) emit(row,'approved');
       if (state === 'timeout' || state === 'timed-out') emit(row,'timeout');
     }
+    if (uncertain) for (const row of active.values()) if (row.seen.has('tracked')) emit(row,'unknown');
     const scope = '.agent-interaction-panel .agent-interaction-panel-content-container > .agent-interaction-panel-content';
     for (const panel of document.querySelectorAll(scope)) {
       if (panel.closest(exclude) || !visible(panel)) continue;

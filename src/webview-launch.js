@@ -27,6 +27,10 @@ function workbench(page) {
       /\/workbench(?:-dev)?\.html$/.test(u.pathname);
   } catch {return false;}
 }
+function windowMarker(token) {
+  return [...document.querySelectorAll('.part.statusbar [aria-label]')]
+    .some(el=>el.getAttribute('aria-label')==='Kiro Auto Approve '+token);
+}
 function chatDocument() {
   return Array.from(document.scripts).some(script => {
     if (!script.src) return false;
@@ -55,6 +59,9 @@ async function run(options,control,send) {
   send({state:'open'});
   let index=0, lastState, misses=0;
   const handles = new WeakMap();
+  // Navigation invalidates JS handles. Never replay a failed dispatch on
+  // the same document, even if a previous message was lost.
+  const watched = new WeakSet();
   function status(state) {
     if (state !== lastState) send({state});
     lastState=state;
@@ -64,10 +71,13 @@ async function run(options,control,send) {
       const pages = (await browser.pages()).filter(workbench);
       if (pages.length!==1) {status('waiting'); continue;}
       const page=pages[0];
+      if (!watched.has(page)) {
+        watched.add(page);
+        page.on('framenavigated',frame=>handles.delete(frame));
+      }
       // The freshly started extension advertises its window only after
       // checking the local folder and workspace trust. No editor text is read.
-      const verified=await page.evaluate(token=>[...document.querySelectorAll('.part.statusbar [aria-label]')]
-        .some(el=>el.getAttribute('aria-label')==='Kiro Auto Approve '+token),options.token);
+      const verified=await page.evaluate(windowMarker,options.token);
       if (!verified) { status('waiting'); continue; }
       let found=false;
       for (const frame of page.frames()) {
@@ -85,7 +95,7 @@ async function run(options,control,send) {
             if (Number.isSafeInteger(e.id)) send({id:entry.key+'-'+e.id,kind:e.kind});
           }
         } catch {
-          if (frame.detached) handles.delete(frame);
+          if (frame.detached || !handles.has(frame)) handles.delete(frame);
           else if (entry.scan.disposed) handles.delete(frame);
           else throw Error('Scanner state lost');
         }
@@ -113,4 +123,4 @@ if (require.main === module) {
     });
   });
 }
-module.exports={owned,workbench,chatDocument,launchOptions};
+module.exports={owned,workbench,windowMarker,chatDocument,launchOptions,createInspector,launch:puppeteer.launch};

@@ -7,11 +7,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {randomBytes} = require('node:crypto');
 const {folderStamp} = require('../src/webview');
-const {workbench,owned,chatDocument} = require('../dist/webview-launch');
+const {workbench,owned,chatDocument,windowMarker,createInspector,launch} = require('../dist/webview-launch');
 const {spawnSync} = require('node:child_process');
 const {setTimeout:sleep} = require('node:timers/promises');
-const puppeteer = require('puppeteer-core');
-const {createInspector} = require('../src/webview-dom.js');
 
 const owner='local.kaa-webview-probe';
 const driverBody = `
@@ -66,8 +64,9 @@ async function exercise(browser,probe,exists) {
         throw Error('Isolated Webview pipe scan failed after claiming fixture');
       }
       proof.workbench=workbench(page);
-      proof.marker=await page.evaluate(token=>[...document.querySelectorAll('.part.statusbar [aria-label]')]
-        .some(el=>el.getAttribute('aria-label')==='Kiro Auto Approve '+token),probe).catch(()=>false);
+      // 'onStartupFinished' may run after a test Webview is mounted.
+      await page.waitForFunction(windowMarker,{timeout:25000,polling:250},probe);
+      proof.marker=await page.evaluate(windowMarker,probe);
       proof.otherOwnerExcluded=!owned(frame,'kiro.kiroagent') && !owned(frame,'kiro.kiro-for-vscode');
       proof.otherScriptExcluded=!await frame.evaluate(chatDocument).catch(()=>true);
       await frame.evaluate(()=>window.__kaaOwnTest.finish());
@@ -118,10 +117,10 @@ async function webviewHost({exe,env,profile,registry,project,root}) {
     // own panel executes its nonce-bound script and reports via postMessage.
     // launch() can reject when that editor exits without a CDP handshake.
     try {
-      browser=await puppeteer.launch({
+      browser=await launch({
         executablePath:exe, ignoreDefaultArgs:true, pipe:true, headless:false,
         args:args(profile),env:vars('pipe'),waitForInitialPage:false,defaultViewport:null,
-        protocolTimeout:120000,timeout:150000,signal:AbortSignal.timeout(180000)
+        networkEnabled:false,protocolTimeout:120000,timeout:150000,signal:AbortSignal.timeout(180000)
       });
     } catch {
       if (exists('claimed') || exists('failed')) throw Error('Webview fixture failed before exit');
@@ -143,6 +142,8 @@ async function webviewHost({exe,env,profile,registry,project,root}) {
     assert.equal(result.authenticated,false);
     assert.equal(result.transport,frame?'pipe':'postMessage');
     assert.equal(exists('claimed'),!!frame);
+    assert.ok(frame && frame.workbench && frame.marker && frame.otherOwnerExcluded && frame.otherScriptExcluded,
+      'Synthetic DOM only: editor pipe, owner exclusion or trusted marker was not verified');
     return {...result,pipeVerified:!!frame,ownerFrame:frame||null};
   } finally {
     if (browser) {
