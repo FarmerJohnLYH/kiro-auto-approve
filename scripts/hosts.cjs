@@ -170,9 +170,17 @@ async function main() {
       assert.equal(dataDir, join(temp,'dev-profile'));
       env.KAA_MODEL_CHECKPOINT = join(temp,'model-initial.sha256');
     }
+    if(phase==='removed')args.push('--log','trace');
     const proc = spawnSync(exe, [...args, project], {
       env, stdio:'inherit', timeout:mac ? 150000 : 210000, killSignal:'SIGKILL'
     });
+    if (phase==='removed') {
+      console.log('Uninstalled package still present',fs.existsSync(join(registry,dir)));
+      const logs=join(dataDir,'logs');
+      for(const rel of fs.readdirSync(logs,{recursive:true}).filter(x=>/sharedprocess.*log$/i.test(x))) {
+        console.log(rel,fs.readFileSync(join(logs,rel),'utf8').split('\n').filter(x=>/uninstall|cleanUp|marked as removed|kiro-auto-approve|lifecycle/i.test(x)).map(x=>x.slice(0,300)).slice(-14));
+      }
+    }
     if (proc.error || proc.status !== 0) {
       const logs = join(dataDir,'logs');
       if (fs.existsSync(logs)) for (const rel of fs.readdirSync(logs,{recursive:true})) {
@@ -223,6 +231,7 @@ async function main() {
   assert.ok(optOut.tests.includes('model-override-restore'));
   const synthetic = await require("./webview-host.cjs").webviewHost({exe,env:environment(join(temp,"webview-home")),profile:join(temp,"webview-profile"),registry,project,root});
   command(registry,'--uninstall-extension',pkg.publisher+'.'+pkg.name);
+  console.log('CLI post-uninstall',fs.existsSync(join(registry,dir)),fs.existsSync(join(registry,'.obsolete')));
   const removed=runTests(registry,driver,'removed.cjs',profile,join(temp,'removed.json'),home,'removed');
   const report = JSON.stringify({removed,synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);
