@@ -67,6 +67,26 @@ async function checkModelOverride(driver, report) {
     await waitFor(digest(second),'effort changed');
     checkControls({enabled:true,...second});
     report.tests.push('model-override-change');
+
+    // Ask the actual Kiro extension, when active in an unsigned-in profile,
+    // to persist a new native selection and observe both sides of the change.
+    const command = 'kiro.agentModels.setLastSelectedModel';
+    report.nativeChange = 'command-unavailable';
+    if ((await vscode.commands.getCommands(true)).includes(command)) {
+      await vscode.commands.executeCommand(command,{modelId:'auto'});
+      const deadline = Date.now()+2500;
+      report.nativeChange = 'transition-not-observed';
+      while (Date.now() < deadline) {
+        if ((await driver.modelPreferences()).model === 'auto') {
+          await waitFor(digest(second),'priority after Kiro native change');
+          report.nativeChange = 'observed-and-reconciled';
+          report.tests.push('model-override-native-priority');
+          break;
+        }
+        await new Promise(r=>setTimeout(r,20));
+      }
+      await waitFor(digest(second),'native command final state');
+    }
     return; // Verify the persisted preference in the next real editor process.
   }
   const initial = fs.readFileSync(file,'utf8');
