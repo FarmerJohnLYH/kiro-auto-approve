@@ -85,7 +85,7 @@ async function joinHost(db,config,saved,log) {
   }
 }
 
-async function autoStart(db,config,{trusted,available,edit,log,expected}) {
+async function autoStart(db,config,{trusted,available,edit,log,expected,mode='policy'}) {
   if (!trusted) return {status:'untrusted'};
   if (!available) return {status:'missing'};
   const saved = journal(db);
@@ -96,7 +96,7 @@ async function autoStart(db,config,{trusted,available,edit,log,expected}) {
     return {status:'paused'};
   }
   // A concurrent host may pause or replace the shared journal. Never fall
-  // through from native checkbox reconciliation to the legacy dual bootstrap.
+  // through from native checkbox reconciliation to a fresh bootstrap.
   if (expected && saved?.mode !== expected) return {status:'changed'};
   if (saved) {
     for (const [key,row] of Object.entries(saved.changes)) {
@@ -116,7 +116,7 @@ async function autoStart(db,config,{trusted,available,edit,log,expected}) {
     const state = snapshot.mode === 'policy' ? {status:'active'} : await joinHost(db,config,snapshot,log);
     return migrated && state.status !== 'changed' ? {status:'migrated'} : state;
   }
-  const preview = plan(db,'both',config);
+  const preview = plan(db,mode,config);
   if (!preview.setting && !Object.keys(preview.changes).length) return {status:'preexisting'};
   preview.lines.forEach(log);
   db.expect('paused',null);

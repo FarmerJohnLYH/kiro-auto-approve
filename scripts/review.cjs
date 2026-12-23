@@ -35,30 +35,18 @@ exports.activate=async()=>{
   const page=await target.page();
   await page.setViewport({width:1040,height:1420,deviceScaleFactor:1.6});
   await delay(6600);
-  const key=async k=>{await page.keyboard.down('Control');await page.keyboard.press(k);await page.keyboard.up('Control');};
   await page.bringToFront();
-  await page.screenshot({path:'review/'+host+'-initial.png'});
-  if(!await page.$('.settings-editor')) {
-    await key('Comma');
-    await delay(2000);
-  }
-  if (await page.$('.settings-editor')){
-    await key('f');await delay(400);
-    await key('a');await page.keyboard.insertText('@ext:YuanhaoLiu.kiro-auto-approve');
-    await delay(2000);
-  }
-  console.log(await page.evaluate(()=>document.body.innerText.slice(0,1600)));
-  await page.screenshot({path:'review/'+host+'-search.png'});
-  await delay(2600);
-  await page.keyboard.press('Tab');
+  await page.waitForFunction(()=>document.body.innerText.includes('权限规则') && document.body.innerText.includes('仅选择「自定义模型 ID」时填写'),{timeout:22000}).catch(()=>{});
   await page.mouse.move(2,2);
-  await delay(700);
+  await delay(750);
   await page.screenshot({path:'review/'+host+'-full.png'});
-  const rects=await page.evaluate(()=>Array.from(document.querySelectorAll('[data-key^="kiroAutoApprove."]')).map(e=>{const node=e.closest('.monaco-list-row')||e;const {x,y,width,height}=node.getBoundingClientRect();return {name:e.dataset.key,x,y,width,height,checked:e.querySelector('[role=checkbox]')?.getAttribute('aria-checked')};}));
-  console.log(rects);
-  fs.writeFileSync('review/'+host+'.json',JSON.stringify(rects));
-  assert.ok(rects.length>=8);
-  const y=Math.max(...rects.map(r=>r.y+r.height))+22;
-  await page.screenshot({path:'review/'+host+'.png',clip:{x:Math.max(0,rects[0].x),y:rects[0].y-8,width:Math.min(rects[0].width,995),height:y-rects[0].y+8}});
+  // Modal settings occupy the central 80% width on this editor version.
+  await page.screenshot({path:'review/'+host+'.png',clip:{x:91,y:244,width:858,height:932}});
+  const details=await page.evaluate(()=>({
+    controls:Array.from(document.querySelectorAll('.settings-editor .setting-item')).map(e=>({name:e.querySelector('.setting-item-label')?.innerText, checked:e.querySelector('[role=checkbox]')?.getAttribute('aria-checked')})),
+    body:document.body.innerText.slice(0,2000)
+  }));
+  console.log(details);
+  assert.ok(details.body.includes('权限规则') && details.body.includes('仅选择「自定义模型 ID」时填写'));
  }finally{browser.process().kill('SIGKILL');}
 })().catch(e=>{console.error(e);process.exitCode=1;});

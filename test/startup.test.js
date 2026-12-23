@@ -29,7 +29,7 @@ function setup(t, key = 'kiroAgent.agentAutonomy') {
   };
   // A new store per call models a fresh extension host loading the same home.
   const start = (overrides = {}) => autoStart(store(root), config,
-    { trusted: true, available: true, log, ...overrides });
+    { trusted: true, available: true, log, mode:'both', ...overrides });
   return { db, root, config, updates, start, log };
 }
 
@@ -47,7 +47,7 @@ for (const [reason, options] of [
 }
 
 for (const key of ['kiroAgent.agentAutonomy', 'kiroExtension.agentAutonomy']) {
-  test(key + ' first startup enables once, restart leaves journal and settings untouched', async t => {
+  test(key + ' explicit dual mode enables once, restart leaves journal and settings untouched', async t => {
     const { start, db, updates } = setup(t, key);
     assert.equal((await start()).status, 'enabled');
     assert.equal(db.read('policy'), grant);
@@ -96,7 +96,7 @@ for (const mode of ['policy', 'hook']) {
     assert.equal(db.read('journal'), snapshot);
     assert.equal(db.read('policy'), mode === 'policy' ? grant : null);
     assert.equal(db.read('hook'), mode === 'hook' ? approvalHook() : null);
-    assert.equal(config.global, 'Autopilot');
+    assert.equal(config.global, mode==='policy'?'Supervised':'Autopilot');
   });
 }
 
@@ -226,7 +226,8 @@ for (const mode of ['policy','hook']) {
     assert.deepEqual(journal(db).changes,{});
     assert.equal((await start()).status,'active');
     const vs = otherHost(config,'Supervised');
-    assert.equal((await autoStart(db,vs,{trusted:true,available:true,log})).status,'enabled');
+    assert.equal((await autoStart(db,vs,{trusted:true,available:true,log})).status,mode==='policy'?'active':'enabled');
+    assert.equal(vs.global,mode==='policy'?'Supervised':'Autopilot');
     assert.equal(db.read(other),null);
     await pause(db,vs,log);
     assert.equal(db.read(mode),original);
@@ -298,11 +299,11 @@ test('channel checkboxes are independent, round-trip original rules and opt out 
  const {db,config,log}=setup(t);
  const orig='rules:\n  - capability: shell\n    effect: ask\n';
  db.write('policy',null,orig);
- for(const [policy,hook] of [[true,true],[false,true],[true,false],[false,false],[true,true]]) {
+ for(const [policy,hook] of [[true,false],[true,true],[false,true],[true,false],[false,false],[true,true]]) {
   await reconcile(db,config,{policy,hook,log,explicit:true});
   assert.equal(db.read('hook'),hook?approvalHook():null);
   if(policy)assert.ok(hasExplicitRule(db.read('policy')));else assert.equal(db.read('policy'),orig);
-  assert.equal(config.global,policy||hook?'Autopilot':'Supervised');
+  assert.equal(config.global,hook?'Autopilot':'Supervised');
  }
 });
 test('SSH wildcard repair survives rollback with separate byte-exact backup',async t=>{
@@ -315,4 +316,95 @@ test('SSH wildcard repair survives rollback with separate byte-exact backup',asy
  assert.ok(hasExplicitRule(db.read('policy')));
  await pause(db,config,log);
  assert.equal(db.read('policy'),raw.replace('- *','- "*"'));
+});
+
+for (const host of ['kiroAgent.agentAutonomy','kiroExtension.agentAutonomy']) {
+  test(host+' native defaults change only user permissions, never enable Autopilot or touch auxiliary files',async t=>{
+    const {db,config,updates,log}=setup(t,host);
+    config.inspect=()=>assert.fail('permission-only does not depend on host autonomy');
+    const guarded={...db,read(key){
+      assert.ok(!['hook','question','steering'].includes(key),key+' must not be read');
+      return db.read(key);
+    }};
+    assert.equal((await reconcile(guarded,config,{log})).status,'enabled');
+    const first=journal(db);
+    assert.equal(first.mode,'policy');
+    assert.deepEqual(first.settings,{});
+    assert.deepEqual(first.changes,{policy:{before:null,after:grant}});
+    assert.equal((await reconcile(guarded,config,{log})).status,'active');
+    assert.equal(db.read('journal'),first.raw);
+    for (const key of ['hook','question','steering'])assert.equal(db.read(key),null);
+    await pause(db,config,log);
+    assert.equal(db.read('policy'),null);
+    assert.equal((await reconcile(db,config,{log})).status,'paused');
+    assert.deepEqual(updates,[]);
+  });
+}
+test('default upgrade removes owned approval Hook and safely unwinds each IDE without losing original policy',async t=>{
+  const {db,config,log,start}=setup(t);
+  const vs=otherHost(config,undefined);
+  const original='rules: [{capability: shell, effect: ask}]\n';
+  db.write('policy',null,original);
+  await start();
+  await autoStart(db,vs,{trusted:true,available:true,log});
+  const previous=journal(db);
+  assert.equal(config.global,'Autopilot');
+  assert.equal(vs.global,'Autopilot');
+  await reconcile(db,config,{log});
+  assert.equal(db.read('hook'),null);
+  assert.equal(config.global,'Supervised');
+  assert.equal(vs.global,'Autopilot');
+  assert.deepEqual(journal(db).settings,{[vs.key]:previous.settings[vs.key]});
+  assert.deepEqual(journal(db).changes,{policy:previous.changes.policy});
+  await reconcile(db,vs,{log});
+  assert.equal(vs.global,undefined);
+  assert.deepEqual(journal(db).settings,{});
+  assert.equal(db.read('policy'),previous.changes.policy.after);
+  await pause(db,vs,log);
+  assert.equal(db.read('journal'),null);
+  assert.equal(db.read('policy'),original);
+});
+test('upgrade preserves a pre-existing Autopilot and user-owned Hook, including matching contents',async t=>{
+  const {db,config,log,start,updates}=setup(t);
+  config.global='Autopilot';
+  db.write('hook',null,approvalHook());
+  await start();
+  await reconcile(db,config,{log});
+  await pause(db,config,log);
+  assert.equal(config.global,'Autopilot');
+  assert.deepEqual(updates,[]);
+  assert.equal(db.read('hook'),approvalHook());
+});
+test('upgrade leaves manually edited Hook and externally changed autonomy untouched',async t=>{
+  const {db,config,log,start,updates}=setup(t);
+  await start();
+  db.write('hook',db.read('hook'),'custom');
+  config.global=undefined;
+  assert.equal((await reconcile(db,config,{log})).status,'changed');
+  assert.equal(config.global,undefined);
+  assert.deepEqual(updates,['Autopilot']);
+  assert.equal(db.read('hook'),'custom');
+  assert.ok(journal(db).settings[config.key]);
+});
+test('no hidden fallback to dual mode when a concurrent process removes the journal',async t=>{
+  const {db,config,log,updates}=setup(t);
+  const raced={...db,write(k,...args){
+    db.write(k,...args);
+    if(k==='policy')db.write('journal',db.read('journal'),null);
+  }};
+  assert.equal((await reconcile(raced,config,{log})).status,'changed');
+  assert.equal(db.read('hook'),null);
+  assert.equal(db.read('journal'),null);
+  assert.deepEqual(updates,[]);
+});
+
+test('the manifest and standalone startup agree on permission-only defaults',async t=>{
+  const props=require('../package.json').contributes.configuration.properties;
+  assert.deepEqual(Object.keys(props).filter(k=>props[k].default===true),['kiroAutoApprove.channels.permission']);
+  const {db,config,log,updates}=setup(t);
+  await autoStart(db,config,{trusted:true,available:true,log});
+  assert.equal(journal(db).mode,'policy');
+  assert.equal(db.read('policy'),grant);
+  for(const k of ['hook','steering','question'])assert.equal(db.read(k),null);
+  assert.deepEqual(updates,[]);
 });
