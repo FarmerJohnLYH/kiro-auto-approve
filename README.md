@@ -1,6 +1,6 @@
 # Kiro Auto Approve
 
-**1.0.4 评审版，尚未上架 · 真实账号桌面验收未完成 · 默认仅配置用户级 permissions.yaml。请先阅读下方风险。**
+**1.0.4 默认只修改 Kiro 用户级 `permissions.yaml` 并保存还原备份。权限规则允许工具运行命令和修改文件，请先阅读下方风险。**
 
 为 Kiro IDE 和安装了 Kiro for VS Code 的桌面版 VS Code 提供可撤销的用户级自动批准。面向 Windows、Linux、macOS。与 Kiro、AWS、Microsoft 无隶属关系。
 
@@ -112,6 +112,8 @@
 - **冲突** 若存在未保存编辑、同名自定义 Hook、非标准 YAML、部分链接文件，或审批配置已被外部改写，插件会停止相关写入并指出冲突。若还原失败，请先比较备份的 `before`、`after` 和当前内容，保留你自己的修改。不要直接删除唯一备份。若窗口已关闭，可重新安装同一版本再操作。
 
 ## 开发与测试
+
+[1.0.4 桌面回归](https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51300660188)使用隔离的未登录配置，覆盖安装、开关、重启和卸载恢复。真实账号桌面验收尚未完成。不同 Kiro 版本、审批规则和组织策略下仍可能需要人工确认。
 
 [1.0.0 回归测试报告](https://github.com/FarmerJohnLYH/kiro-auto-approve/blob/main/TESTING-1.0.md) · [回归用例包](https://github.com/FarmerJohnLYH/kiro-auto-approve/tree/main/qa)
 
