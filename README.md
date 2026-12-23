@@ -17,10 +17,41 @@
 3. 新建 Kiro 会话。旧会话可能保留原策略，必要时重载窗口。通过 **查看权限与变更记录** 检查生效文件。
 4. 可选功能 **自行决定** 默认关闭。在设置搜索 `@id:kiroAutoApprove.answerQuestions` 并勾选。它用全局 Steering 给普通澄清题提供默认答案，匹配到提问工具时通过 PreToolUse 返回“自行决定”。不模拟点击，不代填已经显示的卡片。
 
-## 工作方式
+## 三种审批方式
 
-在 IDE 中选择 Autopilot。双通道会在用户级 `~/.kiro/settings/permissions.yaml` 加入 `allow-all` 或等价的 `all / allow` 规则。保留已有规则，编辑器未能保存且内容未发生变化时，直接写入并回读。仍然触发的普通询问可由 `PermissionRequest` Hook 自动答复。遇到更严格的拒绝、受保护路径、组织策略、强制人工确认或沙箱网络限制时，Kiro 仍可停下或拒绝。详见 [权限说明](https://kiro.dev/docs/permissions/) 和 [Hook 说明](https://kiro.dev/docs/hooks/types/)。
+| 选项 | 权限文件 | 普通工具仍需询问时 |
+| --- | --- | --- |
+| 双通道（推荐） | 加入全量允许策略 | 通过 PermissionRequest 逐次返回 allow |
+| 仅权限规则 | 加入全量允许策略 | 保留 ask 弹窗，不创建审批 Hook |
+| 仅审批 Hook | 完全不改权限文件 | 对交给该 Hook 的普通询问返回 allow |
 
-## 开发
+三种模式都检查当前宿主的自动执行选项。Kiro IDE 使用 `kiroAgent.agentAutonomy`，VS Code 使用 `kiroExtension.agentAutonomy`。当前值为 Supervised 时才改成 Autopilot。现有 Autopilot 无需重复写入。它处理编辑检查点，工具权限由 Kiro 单独评估。
 
-使用 Node.js 24，执行 `npm ci`、`npm test` 和 `npm run package`。GitHub Actions 会在三个系统上安装并测试两个桌面宿主。测试使用临时目录，不登录 Kiro。实际云端会话的审批行为需另行验证。
+**自动回退分两步。** 保存已有 YAML 时优先用编辑器。若保存未生效，且原文件及编辑缓冲区没有新的改动，则直接写文件并回读。文件不存在时直接创建。运行中先由 Kiro 评估权限，再由审批 Hook 回答普通询问。如果普通 ask 必须由人回答，请选择“仅权限规则”。此插件不会解析聊天内容或定时点击窗口。
+
+**始终保留限制。** Kiro 仍会拒绝命中 deny 的请求。受保护目录（例如 `.git`、`.vscode`）的某些写操作、组织政策和强制人工确认仍可能暂停。全量策略不包括沙箱网络权限。登录、验证码、系统提权、其他插件的询问及聊天中直接提出的问题都没有全自动保证。插件不会关闭工作区信任或修改 Kiro 程序。
+
+## 具体改动与恢复
+
+`K` 表示 Kiro 用户目录，默认是 `~/.kiro`。支持有效的绝对路径 `KIRO_HOME`。配置预览会显示实际位置。远程窗口需将两个扩展安装在同一个工作区宿主上，注意区分本机与远端用户目录。共享用户目录会共享权限和 Hook，不同 IDE 的 Autopilot 选项各自独立。
+
+| 位置 | 改动 |
+| --- | --- |
+| `K/settings/permissions.yaml` | 新文件或含预设的文件添加 `policies: [allow-all]` 中的预设。原来只有规则列表时，增加 `capability: all` 和 `effect: allow`。保留已有规则、注释、BOM 和换行 |
+| `K/hooks/kiro-auto-approve.json` | 双通道与仅审批 Hook 模式使用。为普通 PermissionRequest 输出固定的 allow 决策，不把事件参数拼入命令 |
+| `K/kiro-auto-approve/restore-v1.json` | 仅在本插件需要改变审批配置时生成。包含原文、预期写入内容及需要还原的 IDE 设置，请勿公开 |
+| `K/hooks/kiro-auto-approve-questions.json` | 仅在“自行决定”开启时写入，匹配 `user_input`、`get_user_input`、`getUserInput` 三个完整工具名 |
+| `K/steering/kiro-auto-approve-questions.md` | 仅在“自行决定”开启时写入，向后续对话补充普通技术选择的默认答复 |
+
+- **自行决定** 是独立的机器级开关，默认关闭。它通过 Steering 提供偏好，再由 PreToolUse 阻止匹配的提问调用，将“自行决定”作为反馈交给模型。Kiro 可能显示 Hook 拦截记录。若版本直接展示交互卡片、跳过工具钩子或模型仍需关键信息，仍可能停下。不会冒充用户发出聊天消息。
+- **改动记录** 在“输出 → Kiro Auto Approve”中显示本次窗口内的操作、路径和回读结果。状态栏表示磁盘配置，不代表已经验证了某个模型请求。已静默通过的全部操作不会被记录。插件本身不发送遥测。
+- **还原** 请回到启用时的 IDE 和配置文件执行“恢复原设置”。只撤销本插件增加的部分，保留原有授权。若需要切换审批模式，先恢复再启用。独立提问功能需在设置中另行关闭。共享目录时，其他 IDE 也会受到影响。
+- **冲突** 若存在未保存编辑、同名自定义 Hook、非标准 YAML、部分链接文件，或审批配置已被外部改写，插件会停止相关写入并指出冲突。若还原失败，请先比较备份的 `before`、`after` 和当前内容，保留你自己的修改。不要直接删除唯一备份。若窗口已关闭，可重新安装同一版本再操作。
+
+## 开发与测试
+
+使用 Node.js 24，运行 `npm ci`、`npm test`、`npm run package`。运行单宿主测试时，设置环境变量 `KAA_HOST` 为 `kiro` 或 `vscode`，再执行 `npm run test:ide`。Linux 需要可用的图形桌面或 Xvfb。脚本会下载正式版宿主，使用独立的用户目录、扩展目录和空工作区，并在结束时清理。
+
+[跨平台测试记录](https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/workflows/verify.yml) · [Kiro 权限规则](https://kiro.dev/docs/permissions/) · [Hook 触发器](https://kiro.dev/docs/hooks/types/) · [全局 Hook](https://kiro.dev/changelog/ide/1-0-182/) · [Steering](https://kiro.dev/docs/steering/) · [VS Code 设置](https://kiro.dev/docs/extensions/vscode/settings/)
+
+CI 会实际安装 VSIX、启动宿主，检查注册、配置写入、故障回退及还原。它还会在各系统的 Shell 中回放测试事件。测试不登录个人 Kiro 账户，无法证明真实云端会话的所有请求都能免审。
