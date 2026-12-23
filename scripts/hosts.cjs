@@ -16,7 +16,11 @@ const target = platform + '-' + process.arch;
 const win = platform === 'win32', mac = platform === 'darwin';
 if (!['vscode', 'kiro'].includes(host)) throw Error('Set KAA_HOST=vscode or kiro');
 // Keep macOS IPC socket paths under the Unix-domain length limit.
-const temp = fs.realpathSync(fs.mkdtempSync(join(mac ? '/tmp' : os.tmpdir(), 'kaa-')));
+// On GitHub-hosted Windows, Electron can leave child processes holding
+// locks until the runner terminates them in its post-job cleanup. Only use
+// the job-owned temporary directory for this case (never the user's home).
+const managedTemp = win && process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_TEMP;
+const temp = fs.realpathSync(fs.mkdtempSync(join(mac ? '/tmp' : managedTemp || os.tmpdir(), 'kaa-')));
 const home = join(temp, 'home'), project = join(temp, 'project'), exts = join(temp, 'extensions');
 const profile = join(temp, 'profile'), result = join(temp, 'result.json');
 
@@ -155,5 +159,11 @@ function main() {
 }
 try { main(); } finally {
   if (process.env.KAA_KEEP === '1') console.log('Test files:',temp);
-  else fs.rmSync(temp,{recursive:true,force:true,maxRetries:10,retryDelay:200});
+  else {
+    try { fs.rmSync(temp, {recursive:true,force:true,maxRetries:10,retryDelay:200}); }
+    catch (error) {
+      if (!managedTemp || !['EPERM','EBUSY'].includes(error.code)) throw error;
+      console.warn('::warning::A Windows process still holds a lock. The hosted runner will clean its job temp directory after orphan process cleanup.');
+    }
+  }
 }
