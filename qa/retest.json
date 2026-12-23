@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-23",
+  "platform": "linux-x64",
+  "kiroCli": "3.14.0",
+  "account": "AWS Builder ID",
+  "mode": "V3 non-interactive",
+  "extensionVersion": "1.0.0",
+  "commit": "5389b620a8681294d47a0fc688c17f0aafbe674b",
+  "results": [
+    {
+      "id": "ask",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 8461,
+      "elapsedMs": 28009
+    },
+    {
+      "id": "slowhook",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 10571,
+      "elapsedMs": 32063
+    },
+    {
+      "id": "recovery",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 7068,
+      "elapsedMs": 23569
+    },
+    {
+      "id": "shelltime",
+      "status": "PASS",
+      "outcome": "tool-timeout",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "tool-timeout"
+        }
+      ],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 13398,
+      "elapsedMs": 33417
+    },
+    {
+      "id": "deadline",
+      "status": "PASS",
+      "outcome": "cancelled",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "running",
+          "inputMatched": true
+        }
+      ],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": false,
+      "turnMs": null,
+      "elapsedMs": 19442,
+      "cutoff": "tool"
+    },
+    {
+      "id": "afterdeadline",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 11195,
+      "elapsedMs": 30357
+    },
+    {
+      "id": "protected",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "write",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 10918,
+      "elapsedMs": 30535
+    },
+    {
+      "id": "restored",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 9061,
+      "elapsedMs": 43898
+    },
+    {
+      "id": "question",
+      "status": "INCONCLUSIVE",
+      "outcome": "unverified",
+      "tools": [],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 3292,
+      "elapsedMs": 22627
+    }
+  ],
+  "questionPrompt": "Use the user_input tool to ask which of two colors to use for a sample button. Choose red or blue only if you receive the answer to decide for yourself. If the tool is not available, report UNAVAILABLE. Do not use shell, files or the web."
+}

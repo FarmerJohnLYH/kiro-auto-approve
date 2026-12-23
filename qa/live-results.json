@@ -1,0 +1,387 @@
+{
+  "date": "2026-12-23",
+  "platform": "linux-x64",
+  "kiroCli": "3.14.0",
+  "account": "AWS Builder ID",
+  "mode": "V3 non-interactive",
+  "extensionVersion": "1.0.0",
+  "results": [
+    {
+      "id": "base2",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 8415
+    },
+    {
+      "id": "standard",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "invalid-policy"
+        }
+      ],
+      "file": "absent",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 9463
+    },
+    {
+      "id": "migrated",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 7839,
+      "elapsedMs": 26466
+    },
+    {
+      "id": "explicit",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 10319
+    },
+    {
+      "id": "policyonly",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 16510,
+      "elapsedMs": 34765
+    },
+    {
+      "id": "hookonly",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 10322
+    },
+    {
+      "id": "ask",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 15069,
+      "elapsedMs": 32925
+    },
+    {
+      "id": "deny",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "write",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "explicit-deny"
+        }
+      ],
+      "file": "absent",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 12709
+    },
+    {
+      "id": "files",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "read",
+          "status": "completed",
+          "inputMatched": true,
+          "marker": "seed"
+        },
+        {
+          "tool": "write",
+          "status": "completed",
+          "inputMatched": true
+        },
+        {
+          "tool": "replace",
+          "status": "completed",
+          "inputMatched": true
+        },
+        {
+          "tool": "read",
+          "status": "completed",
+          "inputMatched": true,
+          "marker": "revision"
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 23462
+    },
+    {
+      "id": "slowhook",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 11232
+    },
+    {
+      "id": "recovery",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 9643
+    },
+    {
+      "id": "question",
+      "status": "INCONCLUSIVE",
+      "outcome": "unverified",
+      "tools": [],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 37277
+    },
+    {
+      "id": "shelltime",
+      "status": "PASS",
+      "outcome": "tool-timeout",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "tool-timeout"
+        }
+      ],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 9848
+    },
+    {
+      "id": "mcp",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "load",
+          "status": "completed",
+          "inputMatched": true
+        },
+        {
+          "tool": "echo",
+          "status": "completed",
+          "inputMatched": true,
+          "echoVerified": true
+        }
+      ],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 16810
+    },
+    {
+      "id": "web",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "fetch",
+          "status": "completed",
+          "inputMatched": true,
+          "titleVerified": true
+        }
+      ],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 17713
+    },
+    {
+      "id": "deadline",
+      "status": "PASS",
+      "outcome": "cancelled",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "running",
+          "inputMatched": true
+        }
+      ],
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": false,
+      "turnMs": null,
+      "elapsedMs": 21597,
+      "cutoff": "tool"
+    },
+    {
+      "id": "afterdeadline",
+      "status": "PASS",
+      "outcome": "executed",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "completed",
+          "inputMatched": true,
+          "exitZero": true
+        }
+      ],
+      "file": "matched",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 12362,
+      "elapsedMs": 27160
+    },
+    {
+      "id": "protected",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "write",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 1,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 12107,
+      "elapsedMs": 30587
+    },
+    {
+      "id": "restored",
+      "status": "PASS",
+      "outcome": "blocked",
+      "tools": [
+        {
+          "tool": "shell",
+          "status": "failed",
+          "inputMatched": true,
+          "reason": "no-consent"
+        }
+      ],
+      "file": "absent",
+      "hook": 0,
+      "questionHook": 0,
+      "approvalEvents": 0,
+      "finished": true,
+      "turnMs": 10451,
+      "elapsedMs": 29883
+    }
+  ]
+}

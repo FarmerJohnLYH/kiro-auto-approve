@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-23",
+  "environment": "Linux x64 Kiro CLI 3.14.0, V3",
+  "requested": {
+    "model": "claude-haiku-4.5",
+    "effort": "low"
+  },
+  "modelsOffered": 8,
+  "modelsWithEffort": 0,
+  "actualModel": "claude-haiku-4.5",
+  "actualEffort": null,
+  "turn": "success",
+  "result": "MODEL_ONLY",
+  "scope": "CLI capability probe only. No desktop account assertion."
+}
