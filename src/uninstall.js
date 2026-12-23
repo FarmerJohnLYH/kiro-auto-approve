@@ -52,8 +52,8 @@ function settingsAdapter(row) {
   }};
 }
 
-async function cleanup(root,log=console.log) {
-  const db=store(root);
+async function cleanup(root,log=console.log,active) {
+  const db=active?.db ?? store(root);
   const issues=[];
   let saved;
   try {saved=journal(db);} catch(e){issues.push(e.message);}
@@ -71,10 +71,11 @@ async function cleanup(root,log=console.log) {
   if (db.read('paused')===null) await writeWithRetry(db,'paused',null,'{"paused":true}\n');
   // Clear common permissions even if a host profile cannot be opened.
   if(saved) {
-    try {await restore(db,{key:''},()=>{},{deferOther:true});}
+    try {await restore(db,active?.config ?? {key:''},log,{deferOther:true});}
     catch(e){issues.push(e.message);}
     for(const row of Object.values(saved.settings).filter(Boolean)) {
-      try {await restore(db,settingsAdapter(row),()=>{},{deferOther:true,settingsOnly:true});}
+      if (row.key===active?.config.key) continue;
+      try {await restore(db,settingsAdapter(row),log,{deferOther:true,settingsOnly:true});}
       catch(e){issues.push(e.message);}
     }
   }
@@ -88,8 +89,12 @@ async function cleanup(root,log=console.log) {
     } catch(e){issues.push(e.message);}
   }
   if (issues.length) throw Error(issues.join('\n'));
-  log('Kiro Auto Approve 已恢复审批配置。');
+  if(active && (keep.has('question') || keep.has('steering'))) {
+    const {keys,stamp}=require('./remove-options').snapshot(db);
+    db.write('selection',null,JSON.stringify({stamp,keep:keys.filter(k=>keep.has(k))}));
+  }
+  log('Kiro Auto Approve 已恢复所选审批配置。');
 }
-if (require.main===module) cleanup(resolveRoot(os.homedir(),process.env.KIRO_HOME))
+if (require.main===module || process.argv.includes('--type=extension-post-uninstall')) cleanup(resolveRoot(os.homedir(),process.env.KIRO_HOME))
   .catch(e=>{console.error(e.message);process.exitCode=1;});
 module.exports={cleanup,settingsAdapter};

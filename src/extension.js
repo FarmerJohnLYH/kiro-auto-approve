@@ -243,8 +243,11 @@ function activate(context) {
   }
   async function uninstall() {
     await require('./remove-options').choose(db,ui,async()=>{
+      const action='workbench.extensions.uninstallExtension';
+      if (!(await vscode.commands.getCommands()).includes(action)) throw Error('当前宿主不提供卸载命令，请直接使用手动恢复。');
       web.stop();
-      await vscode.commands.executeCommand('workbench.extensions.uninstallExtension',context.extension.id);
+      await require('./uninstall').cleanup(root,log,{db,config});
+      await vscode.commands.executeCommand(action,context.extension.id);
     });
   }
   run('uninstall',uninstall);

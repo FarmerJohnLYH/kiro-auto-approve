@@ -34,6 +34,6 @@ async function choose(db,ui,uninstall) {
   const raw=JSON.stringify({stamp,keep});
   db.write('selection',db.read('selection'),raw);
   try {await uninstall();}
-  catch(e){db.write('selection',raw,null);throw e;}
+  catch(e){if(db.read('selection')===raw)db.write('selection',raw,null);throw e;}
 }
-module.exports={choose,readChoice};
+module.exports={choose,readChoice,snapshot};

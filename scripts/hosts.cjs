@@ -178,7 +178,7 @@ async function main() {
       console.log('Uninstalled package still present',fs.existsSync(join(registry,dir)));
       const logs=join(dataDir,'logs');
       for(const rel of fs.readdirSync(logs,{recursive:true}).filter(x=>/sharedprocess.*log$/i.test(x))) {
-        console.log(rel,fs.readFileSync(join(logs,rel),'utf8').split('\n').filter(x=>/uninstall|cleanUp|marked as removed|kiro-auto-approve|lifecycle/i.test(x)).map(x=>x.slice(0,300)).slice(-14));
+        console.log(rel,fs.readFileSync(join(logs,rel),'utf8').split('\n').filter(x=>!x.includes('configuration {') && /uninstall|cleanUp|marked as removed|kiro-auto-approve|lifecycle/i.test(x)).map(x=>x.slice(0,300)).slice(-14));
       }
     }
     if (proc.error || proc.status !== 0) {
@@ -229,9 +229,11 @@ async function main() {
   const optOut = runTests(exts, root, 'ide.cjs', devProfile, join(temp,'opt-out.json'), devHome, 'opt-out');
   assert.ok(optOut.tests.includes('model-override-restart'));
   assert.ok(optOut.tests.includes('model-override-restore'));
-  const synthetic = await require("./webview-host.cjs").webviewHost({exe,env:environment(join(temp,"webview-home")),profile:join(temp,"webview-profile"),registry,project,root});
-  command(registry,'--uninstall-extension',pkg.publisher+'.'+pkg.name);
-  console.log('CLI post-uninstall',fs.existsSync(join(registry,dir)),fs.existsSync(join(registry,'.obsolete')));
+  const syntheticRegistry=join(temp,'webview-extensions');
+  fs.cpSync(registry,syntheticRegistry,{recursive:true});
+  const synthetic = await require("./webview-host.cjs").webviewHost({exe,env:environment(join(temp,"webview-home")),profile:join(temp,"webview-profile"),registry:syntheticRegistry,project,root});
+  runTests(registry,driver,'remove-command.cjs',profile,join(temp,'uninstall.json'),home,'uninstall');
+  console.log('IDE post-uninstall',fs.existsSync(join(registry,dir)),fs.existsSync(join(registry,'.obsolete')));
   const removed=runTests(registry,driver,'removed.cjs',profile,join(temp,'removed.json'),home,'removed');
   const report = JSON.stringify({removed,synthetic,target, host, editorVersion, installed:id, codeSha256, smoke, restart, outcome, optOut},null,2);
   console.log(report);

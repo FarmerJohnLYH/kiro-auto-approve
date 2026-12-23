@@ -85,3 +85,19 @@ test('cancelled and failed uninstall leave no selection behind',async t=>{
  await assert.rejects(choose(db,{showQuickPick:()=>[],showWarningMessage:()=>true},async()=>{throw Error('cancel');}));
  assert.equal(db.read('selection'),null);assert.equal(db.read('journal'),raw);
 });
+test('pre-uninstall rollback uses active editor and preserves skipped items across the host hook',async t=>{
+ const {root,db,paths}=await lab(t);
+ let value='Autopilot';
+ const config={key:'kiroAgent.agentAutonomy',inspect:()=>({global:value}),update:v=>{value=v;}};
+ const ui={showQuickPick:items=>items.filter(x=>!['question','policy'].includes(x.key)),showWarningMessage:()=>true};
+ await choose(db,ui,()=>cleanup(root,silent,{db,config}));
+ assert.equal(value,'Supervised');
+ assert.equal(db.read('hook'),null);
+ assert.ok(db.read('question'));
+ assert.equal(db.read('steering'),null);
+ assert.doesNotMatch(fs.readFileSync(paths[1],'utf8'),/Autopilot/);
+ await cleanup(root,silent);
+ assert.match(db.read('policy'),/effect: allow/);
+ assert.ok(db.read('question'));
+ assert.equal(db.read('selection'),null);
+});
