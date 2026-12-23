@@ -1,0 +1,550 @@
+{
+  "extension": "YuanhaoLiu.kiro-auto-approve",
+  "version": "0.1.0",
+  "date": "2026-12-23",
+  "extensionJsSha256": "c750d0b2d4107bb3ae4867c207a51c683f4c92309f6c8760363cadd970726858",
+  "deliverySha256": "633cd4eada42c14a45a20a86bf834bf63b191df3dda6e9b0e7f60c0367486913",
+  "signedInKiroChatTested": false,
+  "results": [
+    {
+      "run": 51260196893,
+      "job": 158340213604,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260196893/job/158340213604",
+      "runner": "macos-latest",
+      "host": "kiro",
+      "editorVersion": "1.7.76",
+      "target": "darwin-arm64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Kiro",
+        "kiro": "kiro.kiroAgent",
+        "kiroVersion": "1.1.1565",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Kiro",
+        "version": "1.145.0",
+        "key": "kiroAgent.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "28c08688a4d47a758f359904a07fefc0ba9910f8f766455efd461bd1f10d1b2d"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692369,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692369",
+      "runner": "macos-15",
+      "host": "vscode",
+      "editorVersion": "1.151.1",
+      "target": "darwin-arm64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Visual Studio Code",
+        "kiro": "kiro.kiro-for-vscode",
+        "kiroVersion": "1.7.76",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Visual Studio Code",
+        "version": "1.151.1",
+        "key": "kiroExtension.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "dc81e45e61a34209201dfd309d9327f1fca27e89a8cd5ba9d2a38cb058288dd6"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692181,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692181",
+      "runner": "macos-15-intel",
+      "host": "kiro",
+      "editorVersion": "1.7.76",
+      "target": "darwin-x64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Kiro",
+        "kiro": "kiro.kiroAgent",
+        "kiroVersion": "1.1.1565",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Kiro",
+        "version": "1.145.0",
+        "key": "kiroAgent.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "f500082e762bb2e4f1fc96c09e88f8829b759be296f2b29403ad33d206a05c7e"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692588,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692588",
+      "runner": "macos-15-intel",
+      "host": "vscode",
+      "editorVersion": "1.151.1",
+      "target": "darwin-x64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Visual Studio Code",
+        "kiro": "kiro.kiro-for-vscode",
+        "kiroVersion": "1.7.76",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Visual Studio Code",
+        "version": "1.151.1",
+        "key": "kiroExtension.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "5adeff29072b79ba1233c85581a150d1d6e5fc73f90d3eafea1c8adcce2c46b0"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692377,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692377",
+      "runner": "ubuntu-24.04-arm",
+      "host": "kiro",
+      "editorVersion": "1.7.76",
+      "target": "linux-arm64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Kiro",
+        "kiro": "kiro.kiroAgent",
+        "kiroVersion": "1.1.1565",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Kiro",
+        "version": "1.145.0",
+        "key": "kiroAgent.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "781960d05459de57ddfef7d04e7fa230e866714edde353852c2b5ccc7ca55714"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692483,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692483",
+      "runner": "ubuntu-24.04-arm",
+      "host": "vscode",
+      "editorVersion": "1.151.1",
+      "target": "linux-arm64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Visual Studio Code",
+        "kiro": "kiro.kiro-for-vscode",
+        "kiroVersion": "1.7.76",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Visual Studio Code",
+        "version": "1.151.1",
+        "key": "kiroExtension.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "001d262aafe7f24e58a6daba9c6a3e1370a36d83a1dcbbe5b59dc4a7a9573d05"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692437,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692437",
+      "runner": "ubuntu-latest",
+      "host": "kiro",
+      "editorVersion": "1.7.76",
+      "target": "linux-x64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Kiro",
+        "kiro": "kiro.kiroAgent",
+        "kiroVersion": "1.1.1565",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Kiro",
+        "version": "1.145.0",
+        "key": "kiroAgent.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "c744fc358c3cece496cc6456ffa15d242847bb27103e8d8cfc762f1825fc8176"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342691894,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342691894",
+      "runner": "ubuntu-latest",
+      "host": "vscode",
+      "editorVersion": "1.151.1",
+      "target": "linux-x64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Visual Studio Code",
+        "kiro": "kiro.kiro-for-vscode",
+        "kiroVersion": "1.7.76",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Visual Studio Code",
+        "version": "1.151.1",
+        "key": "kiroExtension.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "28506627c02cd233f714c6c3350f7b35990fb3bc0a431f0c36fdea5461a5b824"
+    },
+    {
+      "run": 51261382543,
+      "job": 158344103742,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51261382543/job/158344103742",
+      "runner": "windows-11-arm",
+      "host": "kiro",
+      "editorVersion": "1.7.76",
+      "target": "win32-arm64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Kiro",
+        "kiro": "kiro.kiroAgent",
+        "kiroVersion": "1.1.1565",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Kiro",
+        "version": "1.145.0",
+        "key": "kiroAgent.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "661ad23430c7651da9ae0e535f82249985281e9c1fd677f09c9ef706254c3125"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692407,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692407",
+      "runner": "windows-11-arm",
+      "host": "vscode",
+      "editorVersion": "1.151.1",
+      "target": "win32-arm64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Visual Studio Code",
+        "kiro": "kiro.kiro-for-vscode",
+        "kiroVersion": "1.7.76",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Visual Studio Code",
+        "version": "1.151.1",
+        "key": "kiroExtension.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "53386a7a903db320db088745e392010c013d52f683a922859b860ce9614f5a6b"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692593,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692593",
+      "runner": "windows-latest",
+      "host": "kiro",
+      "editorVersion": "1.7.76",
+      "target": "win32-x64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Kiro",
+        "kiro": "kiro.kiroAgent",
+        "kiroVersion": "1.1.1565",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Kiro",
+        "version": "1.145.0",
+        "key": "kiroAgent.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "d8e5b4bb42320bfe416cf86bba6dbcdaf4702a5ced50a550672cca628d46e1a0"
+    },
+    {
+      "run": 51260956099,
+      "job": 158342692381,
+      "url": "https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/runs/51260956099/job/158342692381",
+      "runner": "windows-latest",
+      "host": "vscode",
+      "editorVersion": "1.151.1",
+      "target": "win32-x64",
+      "tests": 47,
+      "passed": 47,
+      "skipped": 0,
+      "smoke": {
+        "ok": true,
+        "app": "Visual Studio Code",
+        "kiro": "kiro.kiro-for-vscode",
+        "kiroVersion": "1.7.76",
+        "commands": [
+          "kiroAutoApprove.enable",
+          "kiroAutoApprove.restore",
+          "kiroAutoApprove.status",
+          "kiroAutoApprove.menu"
+        ],
+        "activationEnabledAllowAll": false
+      },
+      "outcome": {
+        "app": "Visual Studio Code",
+        "version": "1.151.1",
+        "key": "kiroExtension.agentAutonomy",
+        "tests": [
+          "dual-policy-hook",
+          "retain-deny",
+          "default-off",
+          "exact-restore",
+          "editor-failure-direct-write",
+          "hook-only",
+          "toggle-question-on-off",
+          "independent-restore",
+          "new-preset",
+          "undo-new-files"
+        ],
+        "usedEditor": true,
+        "ok": true
+      },
+      "ciVsixSha256": "6d7a4d14aa3c8b224a19ce00b7b8d84f5385fe32a47c8450c0dd78e0f620141a"
+    }
+  ]
+}

@@ -50,6 +50,8 @@
 
 ## 开发与测试
 
+[查看 0.1.0 兼容性与回归报告](https://github.com/FarmerJohnLYH/kiro-auto-approve/blob/main/TESTING.md) · 12 组桌面宿主已完成安装、激活和配置验证，未登录个人账户测试真实对话。
+
 使用 Node.js 24，运行 `npm ci`、`npm test`、`npm run package`。运行单宿主测试时，设置环境变量 `KAA_HOST` 为 `kiro` 或 `vscode`，再执行 `npm run test:ide`。Linux 需要可用的图形桌面或 Xvfb。脚本会下载正式版宿主，使用独立的用户目录、扩展目录和空工作区，并在结束时清理。
 
 [跨平台测试记录](https://github.com/FarmerJohnLYH/kiro-auto-approve/actions/workflows/verify.yml) · [Kiro 权限规则](https://kiro.dev/docs/permissions/) · [Hook 触发器](https://kiro.dev/docs/hooks/types/) · [全局 Hook](https://kiro.dev/changelog/ide/1-0-182/) · [Steering](https://kiro.dev/docs/steering/) · [VS Code 设置](https://kiro.dev/docs/extensions/vscode/settings/)
